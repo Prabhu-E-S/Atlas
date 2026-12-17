@@ -5,8 +5,8 @@
 | 01 | Development environment and repository foundation | Completed |
 | 02 | Application shell: frontend and backend | Completed |
 | 03 | Local AI inference | Completed |
-| 04 | Database and persistent conversations | Implemented (pending local PostgreSQL role & `.env` migration) |
-| 05 | Structured context engine and provenance | Pending |
+| 04 | Database and persistent conversations | Completed |
+| 05 | Structured context engine and provenance | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 06 | Document ingestion and retrieval-augmented generation | Pending |
 | 07 | ATLAS agent harness | Pending |
 | 08 | LangGraph orchestration | Pending |

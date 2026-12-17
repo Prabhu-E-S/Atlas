@@ -101,9 +101,13 @@ async def get_system_status(
             detail=db_health.detail,
         ),
         "context_engine": CapabilityState(
-            available=False,
+            available=(db_health.status == "reachable" and db_health.context_schema_ready),
             phase="Phase 05",
-            detail="Structured projects, tasks, and provenance connect in Phase 05.",
+            detail=(
+                "Structured projects, tasks, decisions, and provenance ready."
+                if (db_health.status == "reachable" and db_health.context_schema_ready)
+                else db_health.detail
+            ),
         ),
         "documents_rag": CapabilityState(
             available=False,

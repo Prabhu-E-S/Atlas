@@ -6,7 +6,8 @@
 - **Phase 01 (Development environment and repository foundation):** Completed on branch `dev-prabhu`.
 - **Phase 02 (Application shell: frontend and backend):** Implemented (uncommitted on `dev-prabhu`).
 - **Phase 03 (Local AI inference):** Implemented (uncommitted on `dev-prabhu`) — provider-neutral `ModelService` backed by local Ollama (`http://127.0.0.1:11434`, `qwen3:4b-instruct`), `/api/v1/chat` SSE streaming & `/api/v1/chat/capabilities`, single-request concurrency limit, cancellation/timeouts, and `Ask ATLAS` streaming UI.
-- **Phase 04 (Database and persistent conversations):** Implemented (uncommitted on `dev-prabhu`) — SQLAlchemy 2.x `Conversation` and `Message` models, Alembic migration (`0001_conversations`), `ConversationRepository` & `ConversationService`, `/api/v1/conversations` endpoints, persistent `Ask ATLAS` history sidebar, DB readiness checks, and `scripts/backup.ps1`.
+- **Phase 04 (Database and persistent conversations):** Completed on `dev-prabhu` — SQLAlchemy 2.x `Conversation` and `Message` models, Alembic migration (`0001_conversations`), `ConversationRepository` & `ConversationService`, `/api/v1/conversations` endpoints, persistent `Ask ATLAS` history sidebar, DB readiness checks, and `scripts/backup.ps1` (verified against local PostgreSQL 18).
+- **Phase 05 (Structured context engine and provenance):** Implemented (uncommitted on `dev-prabhu`) — 8 knowledge & provenance tables (`projects`, `people`, `tasks`, `decisions`, `calendar_events`, `source_records`, `relationships`, `evidence_links`, Alembic migration `0002_knowledge_evidence`), `KnowledgeRepository` & `ContextService`, `/api/v1/projects`, `/api/v1/tasks`, and `/api/v1/context` endpoints, plus database-backed `Projects` & `Tasks` UI views with a Source & Evidence detail panel.
 
 ## Prerequisites (Windows)
 - Python 3.12 (`py -3.12`)

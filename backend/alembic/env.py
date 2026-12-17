@@ -8,7 +8,7 @@ from alembic import context
 from app.core.config import get_settings
 from app.database.base import Base
 from app.database.engine import validate_local_database_url
-from app.database.models import conversations as _models  # noqa: F401
+from app.database.models import conversations as _conv_models  # noqa: F401
 
 config = context.config
 

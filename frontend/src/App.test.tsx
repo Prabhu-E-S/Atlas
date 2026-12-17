@@ -1,6 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import type {
+  ContextPackage,
+  EvidenceReference,
+  ProjectRecord,
+  TaskRecord,
+} from "./services/api";
 
 const SAMPLE_STATUS = {
   status: "ok",
@@ -97,8 +103,8 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
     });
     expect(screen.getAllByText("2/2").length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.click(within(primaryNav).getByRole("link", { name: /Projects/i }));
-    expect(screen.getByRole("heading", { name: "Projects" })).toBeInTheDocument();
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Inbox/i }));
+    expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.getByText(/Not Implemented Yet/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Back to Overview/i }));
@@ -143,6 +149,16 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
   it("streams local chat chunks in Ask ATLAS and supports Stop cancellation", async () => {
     const encoder = new TextEncoder();
 
+    let savedThreads = [
+      {
+        id: "conv-saved-1",
+        title: "Saved Thread",
+        created_at: "2026-12-17T10:00:00Z",
+        updated_at: "2026-12-17T10:05:00Z",
+        message_count: 2,
+      },
+    ];
+
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url.endsWith("/api/v1/system/status")) {
         return Promise.resolve(
@@ -158,6 +174,15 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
+        );
+      }
+      if (url.includes("/api/v1/conversations/conv-saved-1") && init?.method === "DELETE") {
+        savedThreads = savedThreads.filter((item) => item.id !== "conv-saved-1");
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ deleted: true, conversation_id: "conv-saved-1" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
         );
       }
       if (url.includes("/api/v1/conversations/conv-saved-1")) {
@@ -202,16 +227,8 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
         return Promise.resolve(
           new Response(
             JSON.stringify({
-              items: [
-                {
-                  id: "conv-saved-1",
-                  title: "Saved Thread",
-                  created_at: "2026-12-17T10:00:00Z",
-                  updated_at: "2026-12-17T10:05:00Z",
-                  message_count: 2,
-                },
-              ],
-              total: 1,
+              items: savedThreads,
+              total: savedThreads.length,
               limit: 20,
               offset: 0,
               has_more: false,
@@ -277,12 +294,18 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(screen.getByText("Saved Thread")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Saved Thread/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Saved Thread/i }));
     await waitFor(() => {
       expect(screen.getByText("Saved reply from Postgres")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /New Chat/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete conversation Saved Thread" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText("Saved Thread")).not.toBeInTheDocument();
+      expect(screen.queryByText("Saved reply from Postgres")).not.toBeInTheDocument();
+    });
 
     const input = screen.getByRole("textbox", { name: /Message input/i });
     fireEvent.change(input, { target: { value: "Hello local AI" } });
@@ -302,6 +325,278 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
     fireEvent.click(screen.getByRole("button", { name: /Stop/i }));
     await waitFor(() => {
       expect(screen.getByText("Stopped")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Projects, Tasks, and Source & Evidence detail in Phase 05 views", async () => {
+    const phase5Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-05",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: {
+          available: true,
+          phase: "Phase 05",
+          detail: "Structured context engine ready",
+        },
+      },
+    };
+
+    const sampleEvidence: EvidenceReference[] = [
+      {
+        evidence_id: "ev-1",
+        source_record_id: "src-1",
+        source_type: "note",
+        external_id: "note-arch-01",
+        uri: "local://notes/arch",
+        title: "Architecture Meeting",
+        observed_at: "2026-12-17T11:00:00Z",
+        freshness_status: "current",
+        excerpt_ref: "Section 2",
+        extraction_method: "manual",
+        confidence: 1.0,
+        is_derived: false,
+        conflict_flag: false,
+      },
+    ];
+
+    const initialProject: ProjectRecord = {
+      id: "proj-1",
+      name: "Atlas Core",
+      status: "active",
+      description: "Local-first workspace",
+      target_date: "2026-12-31",
+      review_status: "clear",
+      conflict_note: null,
+      task_count: 1,
+      open_task_count: 1,
+      created_at: "2026-12-17T10:00:00Z",
+      updated_at: "2026-12-17T10:00:00Z",
+      evidence: sampleEvidence,
+    };
+
+    const initialTasks: TaskRecord[] = [
+      {
+        id: "task-1",
+        project_id: "proj-1",
+        project_name: "Atlas Core",
+        title: "Verify migrations",
+        description: null,
+        status: "todo",
+        priority: "high",
+        due_at: null,
+        review_status: "clear",
+        conflict_note: null,
+        created_at: "2026-12-17T10:15:00Z",
+        updated_at: "2026-12-17T10:15:00Z",
+        evidence: sampleEvidence,
+      },
+    ];
+
+    let createdTaskCount = 0;
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase5Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects/proj-1/context")) {
+        const contextPayload: ContextPackage = {
+          query: "project:proj-1",
+          entities: [
+            {
+              entity_type: "project",
+              id: "proj-1",
+              title: "Atlas Core",
+              status: "active",
+              summary: "Local-first workspace",
+              review_status: "clear",
+              timestamp: "2026-12-17T10:00:00Z",
+            },
+            {
+              entity_type: "task",
+              id: "task-1",
+              title: "Verify migrations",
+              status: "todo",
+              summary: null,
+              review_status: "clear",
+              timestamp: "2026-12-17T10:15:00Z",
+              project_id: "proj-1",
+            },
+            {
+              entity_type: "decision",
+              id: "dec-1",
+              title: "Use PostgreSQL",
+              status: "active",
+              summary: "Local Postgres enforces typed provenance",
+              review_status: "clear",
+              timestamp: "2026-12-17T10:20:00Z",
+              project_id: "proj-1",
+            },
+          ],
+          relationships: [
+            {
+              id: "rel-1",
+              subject_type: "project",
+              subject_id: "proj-1",
+              predicate: "contains",
+              object_type: "task",
+              object_id: "task-1",
+              confidence: 1.0,
+              created_at: "2026-12-17T10:15:00Z",
+            },
+          ],
+          evidence: sampleEvidence,
+          warnings: [
+            {
+              code: "stale_evidence",
+              message: "Architecture Meeting marked stale",
+              record_type: "source_record",
+              record_id: "src-1",
+            },
+          ],
+          generated_at: "2026-12-17T12:00:00Z",
+        };
+        return Promise.resolve(
+          new Response(JSON.stringify(contextPayload), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [initialProject],
+              total: 1,
+              limit: 30,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/tasks") && init?.method === "POST") {
+        createdTaskCount += 1;
+        const body = JSON.parse(String(init.body ?? "{}")) as {
+          title: string;
+          priority: TaskRecord["priority"];
+          source_note?: string;
+        };
+        const created: TaskRecord = {
+          id: `task-created-${createdTaskCount}`,
+          project_id: "proj-1",
+          project_name: "Atlas Core",
+          title: body.title,
+          description: null,
+          status: "todo",
+          priority: body.priority,
+          due_at: null,
+          review_status: "clear",
+          conflict_note: null,
+          created_at: "2026-12-17T12:05:00Z",
+          updated_at: "2026-12-17T12:05:00Z",
+          evidence: body.source_note
+            ? [
+                {
+                  evidence_id: "ev-created",
+                  source_record_id: "src-created",
+                  source_type: "note",
+                  external_id: "manual-task-note",
+                  uri: null,
+                  title: body.source_note,
+                  observed_at: "2026-12-17T12:05:00Z",
+                  freshness_status: "current",
+                  excerpt_ref: body.source_note,
+                  extraction_method: "manual",
+                  confidence: 1.0,
+                  is_derived: false,
+                  conflict_flag: false,
+                },
+              ]
+            : [],
+        };
+        initialTasks.unshift(created);
+        return Promise.resolve(
+          new Response(JSON.stringify(created), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: initialTasks,
+              total: initialTasks.length,
+              limit: 40,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Projects/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Atlas Core" })).toBeInTheDocument();
+      expect(screen.getByText("Use PostgreSQL")).toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: "Source and evidence detail" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Architecture Meeting")).toBeInTheDocument();
+      expect(screen.getByText("source fact")).toBeInTheDocument();
+      expect(screen.getByText("stale_evidence")).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Tasks/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Verify migrations")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Evidence: Verify migrations" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /New Task/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Review Phase 05 migrations/i), {
+      target: { value: "Document Phase 05" },
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText(/Requested during architecture review/i),
+      { target: { value: "User request Phase 05" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Save Task/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Document Phase 05")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Evidence: Document Phase 05" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("User request Phase 05")).toBeInTheDocument();
     });
   });
 });

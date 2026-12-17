@@ -21,6 +21,7 @@ from app.schemas.conversations import (
     ConversationListResponse,
     ConversationSummary,
     DatabaseHealthStatus,
+    DeleteConversationResponse,
     MessageRecord,
 )
 
@@ -242,3 +243,24 @@ class ConversationService:
         except SQLAlchemyError:
             # Never crash mid-cleanup on disconnect if DB drops after streaming started.
             return None
+
+    def delete_conversation(self, *, conversation_id: str) -> DeleteConversationResponse:
+        """Delete a saved conversation and cascade-delete all persisted messages."""
+        self._ensure_ready()
+        parsed_id = _parse_uuid(conversation_id)
+        try:
+            with self._db.session_scope() as session:
+                repo = ConversationRepository(session)
+                deleted = repo.delete_conversation(parsed_id)
+                if not deleted:
+                    raise ConversationNotFoundError(conversation_id)
+                return DeleteConversationResponse(
+                    deleted=True,
+                    conversation_id=parsed_id,
+                )
+        except ConversationNotFoundError:
+            raise
+        except SQLAlchemyError as exc:
+            raise DatabaseUnavailableError(
+                "Failed to delete conversation from PostgreSQL."
+            ) from exc

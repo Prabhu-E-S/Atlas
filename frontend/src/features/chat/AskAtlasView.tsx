@@ -3,9 +3,11 @@ import { Cpu } from "@phosphor-icons/react/dist/icons/Cpu";
 import { PaperPlaneRight } from "@phosphor-icons/react/dist/icons/PaperPlaneRight";
 import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { StopCircle } from "@phosphor-icons/react/dist/icons/StopCircle";
+import { Trash } from "@phosphor-icons/react/dist/icons/Trash";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiClientError,
+  deleteConversation,
   fetchConversationDetail,
   fetchConversations,
   fetchModelCapabilities,
@@ -47,6 +49,7 @@ export function AskAtlasView() {
 
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -156,6 +159,28 @@ export function AskAtlasView() {
     setMessages([]);
     setStreamError(null);
     setConversationId(undefined);
+  };
+
+  const handleDeleteConversation = async (id: string) => {
+    if (isStreaming || loadingThread || deletingId) return;
+    setDeletingId(id);
+    setStreamError(null);
+    try {
+      await deleteConversation(id);
+      setConversations((prev) => prev.filter((item) => item.id !== id));
+      if (conversationId === id) {
+        setConversationId(undefined);
+        setMessages([]);
+      }
+    } catch (err) {
+      setStreamError(
+        err instanceof ApiClientError
+          ? `${err.message} (${err.code})`
+          : "Failed to delete conversation.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const sendMessage = async (rawText?: string) => {
@@ -413,19 +438,34 @@ export function AskAtlasView() {
             <div className="atlas-history-list">
               {conversations.map((item) => {
                 const isActive = item.id === conversationId;
+                const rowBusy = isStreaming || loadingThread || deletingId === item.id;
                 return (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    className={`atlas-history-item ${isActive ? "active" : ""}`}
-                    onClick={() => void handleSelectConversation(item.id)}
-                    disabled={isStreaming || loadingThread}
+                    className={`atlas-history-row ${isActive ? "active" : ""}`}
                   >
-                    <span className="atlas-history-title">{item.title}</span>
-                    <span className="atlas-tag-muted">
-                      {item.message_count} msgs
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      className="atlas-history-select"
+                      onClick={() => void handleSelectConversation(item.id)}
+                      disabled={rowBusy}
+                    >
+                      <span className="atlas-history-title">{item.title}</span>
+                      <span className="atlas-tag-muted">
+                        {item.message_count} msgs
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="atlas-history-delete"
+                      aria-label={`Delete conversation ${item.title}`}
+                      title="Delete conversation"
+                      onClick={() => void handleDeleteConversation(item.id)}
+                      disabled={rowBusy}
+                    >
+                      <Trash size={14} weight="bold" />
+                    </button>
+                  </div>
                 );
               })}
               {hasMoreConversations && (

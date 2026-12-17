@@ -3,6 +3,7 @@
 from fastapi import Request
 
 from app.database.engine import DatabaseManager
+from app.memory.context_service import ContextService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
 
@@ -20,3 +21,8 @@ def get_db_manager(request: Request) -> DatabaseManager:
 def get_conversation_service(request: Request) -> ConversationService:
     """Return the application-scoped ConversationService instance."""
     return request.app.state.conversation_service  # type: ignore[no-any-return]
+
+
+def get_context_service(request: Request) -> ContextService:
+    """Return the application-scoped ContextService instance."""
+    return request.app.state.context_service  # type: ignore[no-any-return]

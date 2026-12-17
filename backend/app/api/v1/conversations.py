@@ -8,6 +8,7 @@ from app.schemas.conversations import (
     ConversationListResponse,
     ConversationSummary,
     CreateConversationRequest,
+    DeleteConversationResponse,
 )
 from app.services.conversation_service import ConversationService
 
@@ -47,3 +48,12 @@ def get_conversation(
         limit=limit,
         offset=offset,
     )
+
+
+@router.delete("/{conversation_id}", response_model=DeleteConversationResponse)
+def delete_conversation(
+    conversation_id: str,
+    conversation_service: ConversationService = Depends(get_conversation_service),  # noqa: B008
+) -> DeleteConversationResponse:
+    """Delete a saved conversation and its persisted message history."""
+    return conversation_service.delete_conversation(conversation_id=conversation_id)

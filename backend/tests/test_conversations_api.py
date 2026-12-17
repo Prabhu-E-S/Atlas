@@ -11,7 +11,7 @@ import httpx
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 
 from alembic import command
 from app.core.config import Settings
@@ -20,6 +20,7 @@ from app.database.engine import (
     DatabaseManager,
     validate_local_database_url,
 )
+from app.database.models.conversations import Message
 from app.integrations.ollama.client import OllamaClient, OllamaCompletion, OllamaStreamChunk
 from app.main import create_app
 from app.schemas.chat import ChatRequest, ModelHealthStatus
@@ -339,3 +340,45 @@ def test_database_offline_returns_clean_readiness_and_503_without_secrets() -> N
     assert chat_res.status_code == 503
     assert chat_res.json()["code"] == "database_unavailable"
     app.state.db_manager.dispose()
+
+
+def test_delete_conversation_cascades_messages_and_handles_missing(tmp_path: Path) -> None:
+    """Deleting a conversation removes it and its messages from the DB across restarts."""
+    db_url = f"sqlite+pysqlite:///{(tmp_path / 'delete_conv.db').as_posix()}"
+    _run_alembic_upgrade(db_url)
+
+    cfg = _settings_for_db(db_url)
+    app1 = create_app(cfg, model_service=_mock_model_service(cfg, reply_text="Hi there!"))
+    client1 = TestClient(app1)
+
+    chat_res = client1.post(
+        "/api/v1/chat",
+        json={"content": "Hi say hello", "stream": False},
+    )
+    assert chat_res.status_code == 200
+
+    convs = client1.get("/api/v1/conversations").json()
+    assert convs["total"] == 1
+    conv_id = convs["items"][0]["id"]
+
+    delete_res = client1.delete(f"/api/v1/conversations/{conv_id}")
+    assert delete_res.status_code == 200
+    assert delete_res.json() == {"deleted": True, "conversation_id": conv_id}
+
+    # Verify both conversation and child messages are gone in DB
+    after_list = client1.get("/api/v1/conversations").json()
+    assert after_list["total"] == 0
+    with app1.state.db_manager.session_scope() as session:
+        remaining_msgs = list(session.scalars(select(Message)).all())
+        assert remaining_msgs == []
+
+    # Second delete returns 404, invalid UUID returns 422
+    assert client1.delete(f"/api/v1/conversations/{conv_id}").status_code == 404
+    assert client1.delete("/api/v1/conversations/not-a-uuid").status_code == 422
+    app1.state.db_manager.dispose()
+
+    # Restart backend and verify conversation remains deleted
+    app2 = create_app(cfg, model_service=_mock_model_service(cfg))
+    client2 = TestClient(app2)
+    assert client2.get("/api/v1/conversations").json()["total"] == 0
+    app2.state.db_manager.dispose()

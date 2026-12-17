@@ -428,6 +428,95 @@ button {
   white-space: nowrap;
 }
 
+.atlas-history-row {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 6px 8px 6px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.atlas-history-row:hover,
+.atlas-history-row:focus-within {
+  background-color: var(--bg-inset);
+}
+
+.atlas-history-row.active {
+  background-color: var(--bg-inset);
+  border-color: var(--border-strong);
+}
+
+.atlas-history-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 3px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+
+.atlas-history-select:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.atlas-history-delete {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
+}
+
+.atlas-history-row:hover .atlas-history-delete,
+.atlas-history-row:focus-within .atlas-history-delete {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .atlas-history-delete {
+    opacity: 1;
+  }
+}
+
+.atlas-history-delete:hover {
+  color: var(--accent-warm);
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+
+.atlas-history-delete:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+
+.atlas-history-delete:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .atlas-chat-shell {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -571,6 +660,115 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* Phase 05 Projects, Tasks & Evidence Views */
+.atlas-split-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.atlas-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.atlas-form-inline {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  gap: 10px;
+}
+
+.atlas-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.atlas-field input,
+.atlas-field select,
+.atlas-field textarea,
+.atlas-form-inline input {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.atlas-field input:focus-visible,
+.atlas-field select:focus-visible,
+.atlas-field textarea:focus-visible,
+.atlas-form-inline input:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 1px;
+}
+
+.atlas-evidence-item {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.atlas-evidence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.atlas-task-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-inset);
+  border: 1px solid transparent;
+}
+
+.atlas-task-row.active {
+  border-color: var(--border-strong);
+}
+
+.atlas-task-toggle {
+  background: transparent;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.atlas-task-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (max-width: 960px) {
+  .atlas-split-grid,
+  .atlas-form-inline {
+    grid-template-columns: 1fr;
+  }
 }
 
 .atlas-icon-btn {

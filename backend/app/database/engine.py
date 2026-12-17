@@ -138,29 +138,49 @@ class DatabaseManager:
             with self._engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
                 inspector = inspect(conn)
-                has_conversations = inspector.has_table("conversations")
-                has_messages = inspector.has_table("messages")
+                tables = set(inspector.get_table_names())
         except SQLAlchemyError:
             return DatabaseHealthStatus(
                 status="unavailable",
                 schema_ready=False,
+                context_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
-        if not (has_conversations and has_messages):
+        has_conv_schema = {"conversations", "messages"} <= tables
+        has_context_schema = {
+            "projects",
+            "people",
+            "tasks",
+            "decisions",
+            "calendar_events",
+            "source_records",
+            "relationships",
+            "evidence_links",
+        } <= tables
+
+        if not has_conv_schema:
             return DatabaseHealthStatus(
                 status="unavailable",
                 schema_ready=False,
+                context_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
                 ),
             )
 
+        detail = (
+            "Local PostgreSQL is connected and schemas are ready."
+            if has_context_schema
+            else "PostgreSQL connected (conversations ready; run alembic upgrade head)."
+        )
+
         return DatabaseHealthStatus(
             status="reachable",
             schema_ready=True,
-            detail="Local PostgreSQL is connected and conversation schema is ready.",
+            context_schema_ready=has_context_schema,
+            detail=detail,
         )
 
     def dispose(self) -> None:

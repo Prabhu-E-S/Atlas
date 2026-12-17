@@ -149,6 +149,139 @@ export interface ConversationDetailResponse {
   has_more: boolean;
 }
 
+export interface EvidenceReference {
+  evidence_id: string;
+  source_record_id: string;
+  source_type: string;
+  external_id: string;
+  title?: string | null;
+  uri?: string | null;
+  observed_at: string;
+  source_updated_at?: string | null;
+  freshness_status: "current" | "stale" | "unavailable";
+  excerpt_ref?: string | null;
+  extraction_method: "manual" | "provider_sync" | "rule_extracted" | "model_derived";
+  confidence?: number | null;
+  is_derived: boolean;
+  conflict_flag: boolean;
+}
+
+export interface EntityReference {
+  entity_type: "project" | "person" | "task" | "decision" | "calendar_event" | "source_record";
+  id: string;
+  title: string;
+  status: string;
+  summary?: string | null;
+  review_status: "clear" | "conflicting" | "needs_review";
+  conflict_note?: string | null;
+  timestamp?: string | null;
+  project_id?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface RelationshipReference {
+  id: string;
+  subject_type: string;
+  subject_id: string;
+  predicate: string;
+  object_type: string;
+  object_id: string;
+  confidence?: number | null;
+  created_at: string;
+}
+
+export interface ContextWarning {
+  code: "conflict" | "stale_evidence" | "unavailable_evidence" | "derived_fact";
+  message: string;
+  record_type: string;
+  record_id: string;
+}
+
+export interface ContextPackage {
+  query: string;
+  entities: EntityReference[];
+  relationships: RelationshipReference[];
+  evidence: EvidenceReference[];
+  warnings: ContextWarning[];
+  generated_at: string;
+}
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  description?: string | null;
+  status: "active" | "paused" | "completed" | "archived";
+  start_date?: string | null;
+  target_date?: string | null;
+  review_status: "clear" | "conflicting" | "needs_review";
+  conflict_note?: string | null;
+  created_at: string;
+  updated_at: string;
+  task_count: number;
+  open_task_count: number;
+  evidence: EvidenceReference[];
+}
+
+export interface ProjectListResponse {
+  items: ProjectRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface CreateProjectPayload {
+  name: string;
+  description?: string;
+  status?: "active" | "paused" | "completed" | "archived";
+  target_date?: string;
+}
+
+export interface TaskRecord {
+  id: string;
+  title: string;
+  description?: string | null;
+  status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+  priority: "low" | "medium" | "high" | "urgent";
+  due_at?: string | null;
+  project_id?: string | null;
+  project_name?: string | null;
+  source_record_id?: string | null;
+  review_status: "clear" | "conflicting" | "needs_review";
+  conflict_note?: string | null;
+  created_at: string;
+  updated_at: string;
+  evidence: EvidenceReference[];
+}
+
+export interface TaskListResponse {
+  items: TaskRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface CreateTaskPayload {
+  title: string;
+  description?: string;
+  priority?: "low" | "medium" | "high" | "urgent";
+  due_at?: string;
+  project_id?: string;
+  source_note?: string;
+}
+
+export interface UpdateTaskPayload {
+  status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+  priority?: "low" | "medium" | "high" | "urgent";
+}
+
+export interface CreateDecisionPayload {
+  title: string;
+  decision_text: string;
+  project_id?: string;
+}
+
 export class ApiClientError extends Error {
   readonly code: string;
   readonly status: number | null;
@@ -193,6 +326,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   headers?: Record<string, string>;
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -252,12 +387,21 @@ async function requestJson<T>(
   const startedAt = performance.now();
 
   try {
+    const method = options.method ?? "GET";
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...options.headers,
+    };
+    let encodedBody: string | undefined;
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      encodedBody = JSON.stringify(options.body);
+    }
+
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        ...options.headers,
-      },
+      method,
+      headers,
+      body: encodedBody,
       signal: controller.signal,
     });
 
@@ -265,6 +409,10 @@ async function requestJson<T>(
 
     if (!response.ok) {
       throw await parseErrorResponse(response);
+    }
+
+    if (response.status === 204) {
+      return { data: undefined as T, latencyMs };
     }
 
     const data = (await response.json()) as T;
@@ -339,6 +487,128 @@ export async function fetchConversationDetail(
   const { data } = await requestJson<ConversationDetailResponse>(
     `/api/v1/conversations/${encodeURIComponent(conversationId)}?limit=${limit}&offset=${offset}`,
     options,
+  );
+  return data;
+}
+
+export interface DeleteConversationResponse {
+  deleted: boolean;
+  conversation_id: string;
+}
+
+export async function deleteConversation(
+  conversationId: string,
+  options: RequestOptions = {},
+): Promise<DeleteConversationResponse> {
+  const { data } = await requestJson<DeleteConversationResponse>(
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+  return data;
+}
+
+export async function fetchProjects(
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<ProjectListResponse> {
+  const limit = params.limit ?? 25;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<ProjectListResponse>(
+    `/api/v1/projects?limit=${limit}&offset=${offset}`,
+    options,
+  );
+  return data;
+}
+
+export async function createProject(
+  payload: CreateProjectPayload,
+  options: RequestOptions = {},
+): Promise<ProjectRecord> {
+  const { data } = await requestJson<ProjectRecord>("/api/v1/projects", {
+    ...options,
+    method: "POST",
+    body: payload,
+  });
+  return data;
+}
+
+export async function fetchProjectContext(
+  projectId: string,
+  options: RequestOptions = {},
+): Promise<ContextPackage> {
+  const { data } = await requestJson<ContextPackage>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/context`,
+    options,
+  );
+  return data;
+}
+
+export async function fetchTasks(
+  params: {
+    project_id?: string;
+    status?: string;
+    review_status?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  options: RequestOptions = {},
+): Promise<TaskListResponse> {
+  const query = new URLSearchParams();
+  query.set("limit", String(params.limit ?? 30));
+  query.set("offset", String(params.offset ?? 0));
+  if (params.project_id) query.set("project_id", params.project_id);
+  if (params.status) query.set("status", params.status);
+  if (params.review_status) query.set("review_status", params.review_status);
+
+  const { data } = await requestJson<TaskListResponse>(
+    `/api/v1/tasks?${query.toString()}`,
+    options,
+  );
+  return data;
+}
+
+export async function createTask(
+  payload: CreateTaskPayload,
+  options: RequestOptions = {},
+): Promise<TaskRecord> {
+  const { data } = await requestJson<TaskRecord>("/api/v1/tasks", {
+    ...options,
+    method: "POST",
+    body: payload,
+  });
+  return data;
+}
+
+export async function updateTask(
+  taskId: string,
+  payload: UpdateTaskPayload,
+  options: RequestOptions = {},
+): Promise<TaskRecord> {
+  const { data } = await requestJson<TaskRecord>(
+    `/api/v1/tasks/${encodeURIComponent(taskId)}`,
+    {
+      ...options,
+      method: "PATCH",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function createDecision(
+  payload: CreateDecisionPayload,
+  options: RequestOptions = {},
+): Promise<EntityReference> {
+  const { data } = await requestJson<EntityReference>(
+    "/api/v1/context/decisions",
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
   );
   return data;
 }

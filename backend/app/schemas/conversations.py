@@ -14,6 +14,7 @@ class DatabaseHealthStatus(BaseModel):
 
     status: Literal["reachable", "unavailable", "not_configured"]
     schema_ready: bool
+    context_schema_ready: bool = False
     detail: str
 
 
@@ -66,3 +67,10 @@ class CreateConversationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str | None = Field(default=None, max_length=200)
+
+
+class DeleteConversationResponse(BaseModel):
+    """Confirmation payload returned after deleting a conversation."""
+
+    deleted: bool = True
+    conversation_id: UUID

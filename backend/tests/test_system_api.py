@@ -56,7 +56,8 @@ class _ReadyDBManager(DatabaseManager):
         return DatabaseHealthStatus(
             status="reachable",
             schema_ready=True,
-            detail="Local PostgreSQL is connected and conversation schema is ready.",
+            context_schema_ready=True,
+            detail="Local PostgreSQL is connected and schemas are ready.",
         )
 
 
@@ -76,13 +77,14 @@ def test_system_status_contract_and_no_secret_leakage() -> None:
     assert data["request_id"] == "req_test_12345"
     assert data["app_name"] == "ATLAS"
     assert data["version"] == "0.1.0"
-    assert data["phase"] == "phase-04"
+    assert data["phase"] == "phase-05"
     assert data["services"]["backend_api"]["status"] == "reachable"
     assert data["services"]["ollama"]["status"] == "reachable"
     assert data["services"]["database"]["status"] == "reachable"
     assert data["capabilities"]["system_status"]["available"] is True
     assert data["capabilities"]["chat"]["available"] is True
     assert data["capabilities"]["conversations"]["available"] is True
+    assert data["capabilities"]["context_engine"]["available"] is True
 
     raw = response.text
     for forbidden in ("super_secret_pw", "atlas_user", "SensitiveLocalUserPath", "database_url"):

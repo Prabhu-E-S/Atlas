@@ -118,3 +118,12 @@ class ConversationRepository:
         self._session.add(msg)
         self._session.flush()
         return msg
+
+    def delete_conversation(self, conversation_id: UUID) -> bool:
+        """Delete a conversation and cascade-delete its messages."""
+        convo = self.get_conversation(conversation_id)
+        if convo is None:
+            return False
+        self._session.delete(convo)
+        self._session.flush()
+        return True

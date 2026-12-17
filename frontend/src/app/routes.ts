@@ -46,7 +46,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Projects",
     group: "MAIN",
     phase: "Phase 05",
-    implemented: false,
+    implemented: true,
     summary: "Local projects linked to tasks, decisions, and repositories.",
   },
   {
@@ -55,7 +55,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Tasks",
     group: "MAIN",
     phase: "Phase 05",
-    implemented: false,
+    implemented: true,
     summary: "Actionable commitments, deadlines, and controlled execution plans.",
   },
   {

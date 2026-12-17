@@ -2,9 +2,11 @@ import { AppShell } from "./app/AppShell";
 import { RouterProvider, useRouter } from "./app/router";
 import { AskAtlasView } from "./features/chat/AskAtlasView";
 import { NotImplementedView } from "./features/placeholders/NotImplementedView";
+import { ProjectsView } from "./features/projects/ProjectsView";
 import { OverviewDashboard } from "./features/system/OverviewDashboard";
 import { SettingsSystemView } from "./features/system/SettingsSystemView";
 import { SystemStatusProvider } from "./features/system/SystemStatusContext";
+import { TasksView } from "./features/tasks/TasksView";
 
 function ActiveRouteView() {
   const { currentRoute } = useRouter();
@@ -14,6 +16,12 @@ function ActiveRouteView() {
   }
   if (currentRoute.id === "ask") {
     return <AskAtlasView />;
+  }
+  if (currentRoute.id === "projects") {
+    return <ProjectsView />;
+  }
+  if (currentRoute.id === "tasks") {
+    return <TasksView />;
   }
   if (currentRoute.id === "settings") {
     return <SettingsSystemView />;

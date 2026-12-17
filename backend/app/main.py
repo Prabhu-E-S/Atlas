@@ -13,6 +13,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers, resolve_request_id
 from app.database.engine import DatabaseManager
+from app.memory.context_service import ContextService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
 
@@ -83,6 +84,7 @@ def create_app(
     application.state.model_service = model_service or ModelService.from_settings(cfg)
     application.state.db_manager = managed_db
     application.state.conversation_service = ConversationService(managed_db)
+    application.state.context_service = ContextService(managed_db)
 
     @application.middleware("http")
     async def attach_request_id(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]

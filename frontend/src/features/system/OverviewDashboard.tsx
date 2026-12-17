@@ -7,7 +7,13 @@ import { FolderSimple } from "@phosphor-icons/react/dist/icons/FolderSimple";
 import { GitBranch } from "@phosphor-icons/react/dist/icons/GitBranch";
 import { ShieldCheck } from "@phosphor-icons/react/dist/icons/ShieldCheck";
 import { Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { useEffect, useState } from "react";
 import { useRouter } from "../../app/router";
+import {
+  fetchProjects,
+  fetchTasks,
+  type TaskRecord,
+} from "../../services/api";
 import { SystemStatusCard } from "./SystemStatusCard";
 import { useSystemStatus } from "./SystemStatusContext";
 
@@ -29,6 +35,33 @@ function formatToday(): string {
 export function OverviewDashboard() {
   const { navigate } = useRouter();
   const { loadStatus, data, error, refresh } = useSystemStatus();
+  const [projectCount, setProjectCount] = useState<number>(0);
+  const [taskCount, setTaskCount] = useState<number>(0);
+  const [recentTasks, setRecentTasks] = useState<TaskRecord[]>([]);
+
+  const contextReady = Boolean(data?.capabilities.context_engine?.available);
+
+  useEffect(() => {
+    if (!contextReady) {
+      setProjectCount(0);
+      setTaskCount(0);
+      setRecentTasks([]);
+      return;
+    }
+    const controller = new AbortController();
+    void Promise.all([
+      fetchProjects({ limit: 1, offset: 0 }, { signal: controller.signal })
+        .then((res) => setProjectCount(res.total))
+        .catch(() => undefined),
+      fetchTasks({ limit: 5, offset: 0 }, { signal: controller.signal })
+        .then((res) => {
+          setTaskCount(res.total);
+          setRecentTasks(res.items);
+        })
+        .catch(() => undefined),
+    ]);
+    return () => controller.abort();
+  }, [contextReady]);
 
   const capabilities = data ? Object.entries(data.capabilities) : [];
   const activeCount = capabilities.filter(([, cap]) => cap.available).length;
@@ -104,7 +137,7 @@ export function OverviewDashboard() {
               </span>
               <div>
                 <div className="atlas-kpi-value-row">
-                  <span className="atlas-kpi-value">0</span>
+                  <span className="atlas-kpi-value">{projectCount}</span>
                   <span className="atlas-kpi-unit">projects</span>
                 </div>
                 <p className="atlas-kpi-label">Active</p>
@@ -124,7 +157,7 @@ export function OverviewDashboard() {
               </span>
               <div>
                 <div className="atlas-kpi-value-row">
-                  <span className="atlas-kpi-value">0</span>
+                  <span className="atlas-kpi-value">{taskCount}</span>
                   <span className="atlas-kpi-unit">tasks</span>
                 </div>
                 <p className="atlas-kpi-label">Open</p>
@@ -272,7 +305,9 @@ export function OverviewDashboard() {
                     </span>
                     <span className="atlas-briefing-title">Tasks</span>
                   </span>
-                  <span className="atlas-briefing-status">No open tasks</span>
+                  <span className="atlas-briefing-status">
+                    {taskCount > 0 ? `${taskCount} tracked` : "No open tasks"}
+                  </span>
                 </a>
               </div>
             </div>
@@ -302,13 +337,17 @@ export function OverviewDashboard() {
 
               <div className="atlas-inset-item">
                 <div>
-                  <p className="atlas-inset-title">Nothing queued</p>
+                  <p className="atlas-inset-title">
+                    {recentTasks.length > 0 ? recentTasks[0].title : "Nothing queued"}
+                  </p>
                   <p className="atlas-inset-desc">
-                    Upcoming deadlines and tool approvals will appear here.
+                    {recentTasks.length > 0
+                      ? `${recentTasks[0].priority} priority • ${recentTasks[0].status}`
+                      : "Upcoming deadlines and tool approvals will appear here."}
                   </p>
                   <div className="atlas-inset-tags">
                     <span className="atlas-tag-warm">Local</span>
-                    <span className="atlas-tag-muted">0 pending</span>
+                    <span className="atlas-tag-muted">{taskCount} tasks</span>
                   </div>
                 </div>
                 <div className="atlas-inset-icon-box" aria-hidden="true">
