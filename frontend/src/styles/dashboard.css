@@ -37,14 +37,20 @@ button {
   background-color: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
-  padding: 20px 14px 16px;
+  padding: 16px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   position: sticky;
   top: 10px;
   height: calc(100dvh - 20px);
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atlas-sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .atlas-brand {
@@ -73,12 +79,12 @@ button {
 .atlas-nav-groups {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .atlas-nav-group-label {
-  margin: 0 0 6px 12px;
-  font-size: 0.68rem;
+  margin: 0 0 4px 12px;
+  font-size: 0.66rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -97,10 +103,10 @@ button {
 .atlas-nav-link {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 8px 12px;
+  gap: 10px;
+  padding: 6px 12px;
   border-radius: 10px;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--text-muted);
   border: 1px solid transparent;
@@ -134,8 +140,8 @@ button {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 10px 0;
+  gap: 4px;
+  padding: 10px 10px 0;
   border-top: 1px solid var(--border-subtle);
 }
 
