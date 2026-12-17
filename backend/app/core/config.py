@@ -19,10 +19,12 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
+    app_phase: str = "phase-02"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
+    api_v1_prefix: str = "/api/v1"
     frontend_origin: str = "http://127.0.0.1:5173"
 
     # Optional service configurations deferred to later phases (Phases 03-04)
@@ -36,4 +38,3 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return cached application settings instance."""
     return Settings()
-

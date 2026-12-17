@@ -1,12 +1,14 @@
-"""FastAPI application factory and Phase 01 health routes."""
+"""FastAPI application factory, health routes, and versioned /api/v1 mounting."""
 
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
+from app.core.errors import register_exception_handlers, resolve_request_id
 
 
 class LiveHealthResponse(BaseModel):
@@ -44,13 +46,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
 
+    if settings is not None:
+        application.dependency_overrides[get_settings] = lambda: cfg
+
+    @application.middleware("http")
+    async def attach_request_id(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+        request_id = resolve_request_id(request)
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers.setdefault("X-Request-ID", request_id)
+        return response
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[cfg.frontend_origin],
         allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Request-ID"],
     )
+
+    register_exception_handlers(application)
 
     @application.get("/health/live", response_model=LiveHealthResponse, tags=["health"])
     def health_live() -> LiveHealthResponse:
@@ -64,23 +79,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/health/ready", response_model=ReadyHealthResponse, tags=["health"])
     def health_ready() -> ReadyHealthResponse:
         """Report service readiness without crashing when optional services are deferred."""
-        db_status = DependencyStatus(
-            status="not_configured",
-            detail="Database integration is scheduled for Phase 04.",
-        )
-        ollama_status = DependencyStatus(
-            status="not_configured",
-            detail="Local model inference is scheduled for Phase 03.",
-        )
         return ReadyHealthResponse(
             status="ready",
             service="atlas-backend",
             version=cfg.app_version,
             dependencies={
-                "database": db_status,
-                "ollama": ollama_status,
+                "database": DependencyStatus(
+                    status="not_configured",
+                    detail="Database integration is scheduled for Phase 04.",
+                ),
+                "ollama": DependencyStatus(
+                    status="not_configured",
+                    detail="Local model inference is scheduled for Phase 03.",
+                ),
             },
         )
+
+    application.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
 
     return application
 

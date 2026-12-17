@@ -3,7 +3,7 @@
 | Phase | Title | Status |
 |---|---|---|
 | 01 | Development environment and repository foundation | Completed |
-| 02 | Application shell: frontend and backend | Pending |
+| 02 | Application shell: frontend and backend | Completed |
 | 03 | Local AI inference | Pending |
 | 04 | Database and persistent conversations | Pending |
 | 05 | Structured context engine and provenance | Pending |

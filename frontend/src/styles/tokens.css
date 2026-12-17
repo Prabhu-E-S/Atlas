@@ -1,0 +1,40 @@
+:root {
+  color-scheme: dark;
+
+  /* Surfaces & Neutrals (Equa Dashboard Color Palette) */
+  --bg-canvas: #131416;
+  --bg-card: #1d1e22;
+  --bg-elevated: #27292e;
+  --bg-light: #ffffff;
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  /* Typography */
+  --text-primary: #f4f5f7;
+  --text-muted: #8b8e95;
+  --text-on-light: #131416;
+  --text-muted-on-light: #525660;
+
+  /* Warm Accent */
+  --accent-warm: #f57c31;
+  --accent-warm-soft: rgba(245, 124, 49, 0.16);
+
+  /* Green Theme Accents */
+  --accent-green-primary: #10b981;
+  --accent-green-secondary: #6ee7b7;
+  --accent-green-tint: #a7f3d0;
+  --accent-green-soft: rgba(16, 185, 129, 0.16);
+  --gradient-ai-card: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+
+  /* Semantic Danger */
+  --accent-danger: #ef5f5f;
+  --accent-danger-soft: rgba(239, 95, 95, 0.15);
+
+  /* Typography Stacks (no Inter) */
+  --font-sans: "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Motion Curves (Emil Design Eng) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
