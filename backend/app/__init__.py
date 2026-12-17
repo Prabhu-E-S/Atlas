@@ -1,0 +1,2 @@
+"""ATLAS backend application package."""
+

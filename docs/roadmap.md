@@ -1,0 +1,20 @@
+# ATLAS Implementation Roadmap
+
+| Phase | Title | Status |
+|---|---|---|
+| 01 | Development environment and repository foundation | Completed |
+| 02 | Application shell: frontend and backend | Pending |
+| 03 | Local AI inference | Pending |
+| 04 | Database and persistent conversations | Pending |
+| 05 | Structured context engine and provenance | Pending |
+| 06 | Document ingestion and retrieval-augmented generation | Pending |
+| 07 | ATLAS agent harness | Pending |
+| 08 | LangGraph orchestration | Pending |
+| 09 | Specialized agents | Pending |
+| 10 | GitHub integration | Pending |
+| 11 | Gmail and Google Calendar integration | Pending |
+| 12 | Controlled task execution | Pending |
+| 13 | Proactive intelligence and scheduling | Pending |
+| 14 | Security, privacy and reliability | Pending |
+| 15 | ATLAS v1 release and operational polish | Pending |
+
