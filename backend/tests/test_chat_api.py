@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from datetime import datetime
 
 import httpx
 import pytest
@@ -118,6 +119,8 @@ def test_non_streaming_chat_maps_messages_and_clamps_tokens() -> None:
     assert isinstance(sent, dict)
     assert sent["options"]["num_predict"] == 128
     assert sent["messages"][0]["role"] == "system"
+    assert "Current local date and time:" in sent["messages"][0]["content"]
+    assert str(datetime.now().year) in sent["messages"][0]["content"]
     assert sent["messages"][-1] == {"role": "user", "content": "Say hello."}
 
 

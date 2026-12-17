@@ -6,6 +6,7 @@ import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Protocol
 from uuid import uuid4
 
@@ -25,6 +26,18 @@ _BASELINE_SYSTEM_PROMPT = (
     "Do not claim to have executed external tools, read files, or modified external services; "
     "if you do not know something, state that clearly."
 )
+
+
+def _build_system_prompt(base_prompt: str) -> str:
+    now_local = datetime.now().astimezone()
+    now_utc = now_local.astimezone(UTC)
+    local_str = now_local.strftime("%A, %B %d, %Y, %I:%M:%S %p %Z (%z)")
+    utc_str = now_utc.strftime("%Y-%m-%d %H:%M:%S UTC")
+    return (
+        f"{base_prompt}\n"
+        f"Current local date and time: {local_str} (UTC: {utc_str}). "
+        "Always use this exact timestamp when asked for the current date or time."
+    )
 
 # Empirically benchmarked capability records for tested local models (Phase 03).
 _BENCHMARKED_CAPABILITIES: dict[str, dict[str, object]] = {
@@ -217,7 +230,9 @@ class ModelService:
         messages: list[dict[str, str]] = [
             {
                 "role": "system",
-                "content": system_prompt_override or _BASELINE_SYSTEM_PROMPT,
+                "content": _build_system_prompt(
+                    system_prompt_override or _BASELINE_SYSTEM_PROMPT
+                ),
             },
         ]
         for turn in payload.history:
