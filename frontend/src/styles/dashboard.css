@@ -34,10 +34,10 @@ button {
 .atlas-sidebar {
   background-color: var(--bg-canvas);
   border-right: 1px solid var(--border-subtle);
-  padding: 24px 16px 20px;
+  padding: 20px 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -60,8 +60,9 @@ button {
 }
 
 .atlas-brand-name {
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 400;
   letter-spacing: 0.04em;
   color: var(--text-primary);
 }
@@ -69,11 +70,11 @@ button {
 .atlas-nav-groups {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
 }
 
 .atlas-nav-group-label {
-  margin: 0 0 8px 12px;
+  margin: 0 0 6px 12px;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -94,7 +95,7 @@ button {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 500;
@@ -104,7 +105,7 @@ button {
 }
 
 .atlas-nav-link:hover {
-  background-color: rgba(39, 41, 46, 0.5);
+  background-color: rgba(19, 20, 22, 0.55);
   color: var(--text-primary);
 }
 
@@ -381,9 +382,11 @@ button {
 
 .atlas-page-title {
   margin: 0;
-  font-size: 1.85rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
   color: var(--text-primary);
 }
 
@@ -505,9 +508,11 @@ button {
 }
 
 .atlas-kpi-value {
-  font-size: 1.7rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.95rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
   line-height: 1;
 }
@@ -566,8 +571,10 @@ button {
 
 .atlas-card-title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 
@@ -609,9 +616,11 @@ button {
 }
 
 .atlas-briefing-big {
-  font-size: 1.85rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
   line-height: 1;
 }
 
@@ -711,8 +720,10 @@ button {
 
 .atlas-light-title {
   margin: 0;
-  font-size: 0.96rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   color: var(--text-on-light);
 }
 
@@ -755,10 +766,11 @@ button {
 }
 
 .atlas-arc-metric {
-  font-family: var(--font-mono);
-  font-size: 1.6rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.95rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
   color: var(--text-on-light);
   margin-top: -32px;
 }

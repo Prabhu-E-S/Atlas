@@ -1,11 +1,19 @@
+@font-face {
+  font-family: "Coolvetica";
+  src: url("../assets/fonts/CoolveticaRg.otf") format("opentype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
-  /* Surfaces & Neutrals (Equa Dashboard Color Palette) */
-  --bg-canvas: #131416;
-  --bg-shell: #17181b;
-  --bg-card: #1d1e22;
-  --bg-inset: #24262b;
+  /* Surfaces & Neutrals (Gray workspace/sidebar + Black card boxes) */
+  --bg-canvas: #1d1e22;
+  --bg-shell: #1d1e22;
+  --bg-card: #131416;
+  --bg-inset: #1b1c20;
   --bg-elevated: #27292e;
   --bg-light: #ffffff;
   --border-subtle: rgba(255, 255, 255, 0.06);
@@ -33,6 +41,7 @@
   --accent-danger-soft: rgba(239, 95, 95, 0.14);
 
   /* Typography Stacks */
+  --font-display: "Coolvetica", "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Consolas, monospace;
 
