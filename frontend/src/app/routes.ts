@@ -37,7 +37,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Ask ATLAS",
     group: "MAIN",
     phase: "Phase 03",
-    implemented: false,
+    implemented: true,
     summary: "Local model chat with streaming responses and source citations.",
   },
   {
@@ -46,7 +46,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Projects",
     group: "MAIN",
     phase: "Phase 05",
-    implemented: false,
+    implemented: true,
     summary: "Local projects linked to tasks, decisions, and repositories.",
   },
   {
@@ -55,7 +55,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Tasks",
     group: "MAIN",
     phase: "Phase 05",
-    implemented: false,
+    implemented: true,
     summary: "Actionable commitments, deadlines, and controlled execution plans.",
   },
   {
@@ -82,7 +82,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Research",
     group: "WORKSPACE",
     phase: "Phase 06",
-    implemented: false,
+    implemented: true,
     summary: "Local document imports, passage search, and source previews.",
   },
   {
@@ -91,7 +91,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Activity",
     group: "SYSTEM",
     phase: "Phase 08",
-    implemented: false,
+    implemented: true,
     summary: "Workflow timeline, sync runs, tool executions, and approvals.",
   },
   {

@@ -348,6 +348,429 @@ button {
   border-color: var(--border-strong);
 }
 
+.atlas-btn-warm {
+  background-color: var(--accent-warm);
+  color: var(--bg-light);
+}
+
+.atlas-btn-warm:hover {
+  background-color: #e06a20;
+}
+
+.atlas-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Ask ATLAS Chat Workspace */
+.atlas-chat-workspace {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.atlas-chat-history-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 520px;
+  max-height: 70dvh;
+}
+
+.atlas-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.atlas-history-item {
+  width: 100%;
+  text-align: left;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.atlas-history-item:hover {
+  background-color: var(--bg-inset);
+}
+
+.atlas-history-item.active {
+  background-color: var(--bg-inset);
+  border-color: var(--border-strong);
+}
+
+.atlas-history-item:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 2px;
+}
+
+.atlas-history-title {
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-history-row {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 6px 8px 6px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.atlas-history-row:hover,
+.atlas-history-row:focus-within {
+  background-color: var(--bg-inset);
+}
+
+.atlas-history-row.active {
+  background-color: var(--bg-inset);
+  border-color: var(--border-strong);
+}
+
+.atlas-history-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 3px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+
+.atlas-history-select:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.atlas-history-delete {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out);
+}
+
+.atlas-history-row:hover .atlas-history-delete,
+.atlas-history-row:focus-within .atlas-history-delete {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .atlas-history-delete {
+    opacity: 1;
+  }
+}
+
+.atlas-history-delete:hover {
+  color: var(--accent-warm);
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+
+.atlas-history-delete:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+
+.atlas-history-delete:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.atlas-chat-shell {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 520px;
+}
+
+@media (max-width: 920px) {
+  .atlas-chat-workspace {
+    grid-template-columns: 1fr;
+  }
+  .atlas-chat-history-panel {
+    min-height: auto;
+    max-height: 240px;
+  }
+}
+
+.atlas-chat-transcript {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: 54dvh;
+  padding-right: 4px;
+}
+
+.atlas-chat-empty {
+  margin: auto;
+  max-width: 520px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px 12px;
+}
+
+.atlas-chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.atlas-chat-chip {
+  background-color: var(--bg-inset);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out);
+}
+
+.atlas-chat-chip:hover {
+  border-color: var(--accent-green-primary);
+}
+
+.atlas-chat-chip:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 2px;
+}
+
+.atlas-chat-composer:focus-within {
+  border-color: var(--accent-green-primary);
+}
+
+.atlas-chat-msg {
+  border-radius: 14px;
+  padding: 12px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 82%;
+}
+
+.atlas-chat-msg.user {
+  align-self: flex-end;
+  background-color: var(--bg-elevated);
+}
+
+.atlas-chat-msg.assistant {
+  align-self: flex-start;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.atlas-chat-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.atlas-chat-msg-body {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.atlas-chat-composer {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.atlas-chat-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 44px;
+  max-height: 160px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  outline: none;
+}
+
+.atlas-chat-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.atlas-chat-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Phase 05 Projects, Tasks & Evidence Views */
+.atlas-split-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.95fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.atlas-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.atlas-form-inline {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  gap: 10px;
+}
+
+.atlas-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.atlas-field input,
+.atlas-field select,
+.atlas-field textarea,
+.atlas-form-inline input {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.atlas-field input:focus-visible,
+.atlas-field select:focus-visible,
+.atlas-field textarea:focus-visible,
+.atlas-form-inline input:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 1px;
+}
+
+.atlas-evidence-item {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.atlas-evidence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.atlas-task-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-inset);
+  border: 1px solid transparent;
+}
+
+.atlas-task-row.active {
+  border-color: var(--border-strong);
+}
+
+.atlas-task-toggle {
+  background: transparent;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.atlas-task-select {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@media (max-width: 960px) {
+  .atlas-split-grid,
+  .atlas-form-inline {
+    grid-template-columns: 1fr;
+  }
+}
+
 .atlas-icon-btn {
   width: 38px;
   height: 38px;
@@ -1038,6 +1461,79 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* Phase 06 Research, Citations & Chunk Preview */
+.atlas-research-query-form {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 8px;
+}
+
+.atlas-research-query-form input,
+.atlas-research-query-form select {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.atlas-synthesis-box {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--accent-warm);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.atlas-synthesis-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.atlas-citation-excerpt {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.atlas-chunk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.atlas-chunk-content {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.52;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.atlas-chunk-highlight {
+  border-color: var(--accent-green-primary);
+}
+
+.atlas-chat-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Flat Neutral Skeleton Placeholder (no gradient shimmer) */

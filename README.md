@@ -4,14 +4,22 @@
 
 ## Current Status
 - **Phase 01 (Development environment and repository foundation):** Completed on branch `dev-prabhu`.
-- **Phase 02 (Application shell: frontend and backend):** Implemented — versioned `/api/v1/system/status` route, standardized error envelope, single typed frontend API client (`frontend/src/services/api.ts`), and responsive 9-route dark-mode dashboard shell with live status, loading/error/retry states, and honest unimplemented views.
+- **Phase 02 (Application shell: frontend and backend):** Implemented (uncommitted on `dev-prabhu`).
+- **Phase 03 (Local AI inference):** Implemented (uncommitted on `dev-prabhu`) — provider-neutral `ModelService` backed by local Ollama (`http://127.0.0.1:11434`, `qwen3:4b-instruct`), `/api/v1/chat` SSE streaming & `/api/v1/chat/capabilities`, single-request concurrency limit, cancellation/timeouts, and `Ask ATLAS` streaming UI.
+- **Phase 04 (Database and persistent conversations):** Completed on `dev-prabhu` — SQLAlchemy 2.x `Conversation` and `Message` models, Alembic migration (`0001_conversations`), `ConversationRepository` & `ConversationService`, `/api/v1/conversations` endpoints, persistent `Ask ATLAS` history sidebar, DB readiness checks, and `scripts/backup.ps1` (verified against local PostgreSQL 18).
+- **Phase 05 (Structured context engine and provenance):** Implemented (uncommitted on `dev-prabhu`) — 8 knowledge & provenance tables (`projects`, `people`, `tasks`, `decisions`, `calendar_events`, `source_records`, `relationships`, `evidence_links`, Alembic migration `0002_knowledge_evidence`), `KnowledgeRepository` & `ContextService`, `/api/v1/projects`, `/api/v1/tasks`, and `/api/v1/context` endpoints, plus database-backed `Projects` & `Tasks` UI views with a Source & Evidence detail panel.
+- **Phase 06 (Document ingestion and retrieval-augmented generation):** Implemented (uncommitted on `dev-prabhu`) — Safe local parsers (`PyMuPDF`, `python-docx`, UTF-8 Markdown/text), structural chunking with page/heading coordinates, Alembic migration `0003_documents_rag` (`documents`, `document_versions`, `document_chunks`, `chunk_embeddings`), loopback Ollama `nomic-embed-text` (`768` dims) embeddings with explicit PostgreSQL `local_exact_scan` vector fallback (since `pgvector` is not installed on local PostgreSQL 18 Windows), `/api/v1/documents/*` + cited `use_documents` support on `/api/v1/chat`, and the `Research` library/search/citation preview view.
+- **Phase 07 (ATLAS agent harness):** Implemented (uncommitted on `dev-prabhu`) — Startup-frozen `ToolRegistry`, server-side permission policy (`read_only`, `local_write`, `external_write`, `destructive`), payload-hash bound `ApprovalService`, `ExecutionBudget` timeouts/caps/retry rules (`ToolExecutionService`), redacted `AuditRecorder` (`approvals`, `tool_executions`, `audit_events` in Alembic migration `0004_agent_harness`), `/api/v1/approvals/*` endpoints, and Settings harness/approval diagnostics.
+- **Phase 08 (LangGraph orchestration):** Implemented (uncommitted on `dev-prabhu`) — Persistent `StateGraph` (`load_conversation`, `classify_request`, `load_context`, `plan`, conditional routing, `run_read_tool`, `prepare_approval`, `wait_for_approval` with `interrupt()`/resume, `execute_approved_action`, `compose_response`, `handle_failure`, `persist_result`), PostgreSQL checkpointer (`AsyncBridgePostgresSaver`), `agent_runs` table (`0005_langgraph_workflows`), `/api/v1/workflows/runs*` JSON + SSE endpoints, and `Activity` UI workflow runner, event timeline, and inline approval resume controls.
+- **Phase 09 (Specialized agents):** Implemented (uncommitted on `dev-prabhu`) — Shared `AgentSpec` & `SpecializedAgentRunner`, 4 role-scoped agents (`ProjectAgent`, `ResearchAgent`, `PlanningAgent`, `CommunicationAgent`) sharing `ModelService` and strictly enforced allow-listed read-only tools via `ToolExecutionService`, sequential LangGraph supervisor (`supervisor_step` + `aggregate_results`) with hard delegation caps, explicit unresolved disagreement detection (`AgentDisagreement`), Alembic migration `0006_specialized_agents`, curated evaluation fixtures (`backend/tests/evaluations/`), and multi-agent conflict/provenance UI in `Activity`.
+- **Phase 10 (GitHub integration):** Implemented (uncommitted on `dev-prabhu`) — Strictly read-only fine-grained PAT workflow backed by OS Credential Store (`keyring` / Windows Credential Manager, never stored in DB or frontend), rate-limit-aware `GitHubClient` (`Link` pagination, 401/403/404/429 handling, timeouts), normalized `SourceRecord` + `ExternalObjectMap` + `IntegrationSyncRun` tables (`0007_github_integration`), explicit repository allow-listing with many-to-one ATLAS Project links, 4 read-only harness tools (`list_repositories`, `get_repository_activity`, `list_open_issues`, `get_pull_request_summary`) wired to `ProjectAgent`, Settings GitHub allow-list/sync UI, and Project activity panel.
 
 ## Prerequisites (Windows)
 - Python 3.12 (`py -3.12`)
 - Node.js & npm (compatible with Vite)
 - Git
 - PostgreSQL 18 (required starting Phase 04)
-- Ollama (required starting Phase 03)
+- Ollama (required starting Phase 03, with `qwen3:4b-instruct` for chat and `nomic-embed-text` for Phase 06 embeddings)
 
 ## Quick Setup (Fresh Windows Machine)
 1. Copy the environment templates (optional in Phase 01, defaults bind to loopback):
@@ -30,6 +38,13 @@
    cd ..\frontend
    npm install
    ```
+4. Configure local PostgreSQL (required for persistent chat history in Phase 04+):
+   - Create a dedicated local role (`atlas`) and database (`atlas`), set `DATABASE_URL` in `.env`, and run:
+   ```powershell
+   cd ..\backend
+   .\.venv\Scripts\alembic.exe upgrade head
+   ```
+   See [docs/operations.md](./docs/operations.md) for the exact SQL, loopback binding check, and backup/restore commands.
 
 ## Running Locally
 Start backend (`http://127.0.0.1:8000`) and frontend (`http://127.0.0.1:5173`) in separate PowerShell windows:

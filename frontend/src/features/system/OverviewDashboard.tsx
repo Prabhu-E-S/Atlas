@@ -7,7 +7,17 @@ import { FolderSimple } from "@phosphor-icons/react/dist/icons/FolderSimple";
 import { GitBranch } from "@phosphor-icons/react/dist/icons/GitBranch";
 import { ShieldCheck } from "@phosphor-icons/react/dist/icons/ShieldCheck";
 import { Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { useEffect, useState } from "react";
 import { useRouter } from "../../app/router";
+import {
+  fetchApprovals,
+  fetchDocuments,
+  fetchGitHubStatus,
+  fetchProjects,
+  fetchTasks,
+  type GitHubStatusResponse,
+  type TaskRecord,
+} from "../../services/api";
 import { SystemStatusCard } from "./SystemStatusCard";
 import { useSystemStatus } from "./SystemStatusContext";
 
@@ -29,6 +39,75 @@ function formatToday(): string {
 export function OverviewDashboard() {
   const { navigate } = useRouter();
   const { loadStatus, data, error, refresh } = useSystemStatus();
+  const [projectCount, setProjectCount] = useState<number>(0);
+  const [taskCount, setTaskCount] = useState<number>(0);
+  const [documentCount, setDocumentCount] = useState<number>(0);
+  const [pendingApprovals, setPendingApprovals] = useState<number>(0);
+  const [recentTasks, setRecentTasks] = useState<TaskRecord[]>([]);
+  const [githubStatus, setGithubStatus] = useState<GitHubStatusResponse | null>(null);
+
+  const contextReady = Boolean(data?.capabilities.context_engine?.available);
+  const documentsReady = Boolean(data?.capabilities.documents_rag?.available);
+  const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
+  const integrationsReady = Boolean(data?.capabilities.integrations?.available);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const calls: Array<Promise<unknown>> = [];
+
+    if (contextReady) {
+      calls.push(
+        fetchProjects({ limit: 1, offset: 0 }, { signal: controller.signal })
+          .then((res) => setProjectCount(res.total))
+          .catch(() => undefined),
+        fetchTasks({ limit: 5, offset: 0 }, { signal: controller.signal })
+          .then((res) => {
+            setTaskCount(res.total);
+            setRecentTasks(res.items);
+          })
+          .catch(() => undefined),
+      );
+    } else {
+      setProjectCount(0);
+      setTaskCount(0);
+      setRecentTasks([]);
+    }
+
+    if (documentsReady) {
+      calls.push(
+        fetchDocuments({ limit: 1, offset: 0 }, { signal: controller.signal })
+          .then((res) => setDocumentCount(res.total))
+          .catch(() => undefined),
+      );
+    } else {
+      setDocumentCount(0);
+    }
+
+    if (harnessReady) {
+      calls.push(
+        fetchApprovals({ status: "pending", limit: 1, offset: 0 }, { signal: controller.signal })
+          .then((res) => setPendingApprovals(res.total))
+          .catch(() => undefined),
+      );
+    } else {
+      setPendingApprovals(0);
+    }
+
+    if (integrationsReady) {
+      calls.push(
+        fetchGitHubStatus({ signal: controller.signal })
+          .then((res) => setGithubStatus(res))
+          .catch(() => undefined),
+      );
+    } else {
+      setGithubStatus(null);
+    }
+
+    if (calls.length > 0) {
+      void Promise.all(calls);
+    }
+    return () => controller.abort();
+  }, [contextReady, documentsReady, harnessReady, integrationsReady]);
 
   const capabilities = data ? Object.entries(data.capabilities) : [];
   const activeCount = capabilities.filter(([, cap]) => cap.available).length;
@@ -104,7 +183,7 @@ export function OverviewDashboard() {
               </span>
               <div>
                 <div className="atlas-kpi-value-row">
-                  <span className="atlas-kpi-value">0</span>
+                  <span className="atlas-kpi-value">{projectCount}</span>
                   <span className="atlas-kpi-unit">projects</span>
                 </div>
                 <p className="atlas-kpi-label">Active</p>
@@ -124,7 +203,7 @@ export function OverviewDashboard() {
               </span>
               <div>
                 <div className="atlas-kpi-value-row">
-                  <span className="atlas-kpi-value">0</span>
+                  <span className="atlas-kpi-value">{taskCount}</span>
                   <span className="atlas-kpi-unit">tasks</span>
                 </div>
                 <p className="atlas-kpi-label">Open</p>
@@ -144,7 +223,7 @@ export function OverviewDashboard() {
               </span>
               <div>
                 <div className="atlas-kpi-value-row">
-                  <span className="atlas-kpi-value">0</span>
+                  <span className="atlas-kpi-value">{documentCount}</span>
                   <span className="atlas-kpi-unit">sources</span>
                 </div>
                 <p className="atlas-kpi-label">Indexed</p>
@@ -197,10 +276,13 @@ export function OverviewDashboard() {
               <div className="atlas-briefing-summary-box">
                 <div>
                   <div className="atlas-briefing-big">
-                    0<span>items</span>
+                    {documentCount}
+                    <span>items</span>
                   </div>
                   <p className="atlas-briefing-caption">
-                    No sources synced yet
+                    {documentCount > 0
+                      ? `${documentCount} local documents indexed`
+                      : "No sources synced yet"}
                   </p>
                 </div>
                 <span className="atlas-pill-badge">Local workspace</span>
@@ -255,7 +337,13 @@ export function OverviewDashboard() {
                     </span>
                     <span className="atlas-briefing-title">GitHub</span>
                   </span>
-                  <span className="atlas-briefing-status">No repositories</span>
+                  <span className="atlas-briefing-status">
+                    {githubStatus?.connected
+                      ? githubStatus.stale
+                        ? `${githubStatus.selected_repo_count} repo(s) • stale`
+                        : `${githubStatus.selected_repo_count} selected`
+                      : "No repositories"}
+                  </span>
                 </a>
 
                 <a
@@ -272,7 +360,9 @@ export function OverviewDashboard() {
                     </span>
                     <span className="atlas-briefing-title">Tasks</span>
                   </span>
-                  <span className="atlas-briefing-status">No open tasks</span>
+                  <span className="atlas-briefing-status">
+                    {taskCount > 0 ? `${taskCount} tracked` : "No open tasks"}
+                  </span>
                 </a>
               </div>
             </div>
@@ -302,13 +392,19 @@ export function OverviewDashboard() {
 
               <div className="atlas-inset-item">
                 <div>
-                  <p className="atlas-inset-title">Nothing queued</p>
+                  <p className="atlas-inset-title">
+                    {recentTasks.length > 0 ? recentTasks[0].title : "Nothing queued"}
+                  </p>
                   <p className="atlas-inset-desc">
-                    Upcoming deadlines and tool approvals will appear here.
+                    {recentTasks.length > 0
+                      ? `${recentTasks[0].priority} priority • ${recentTasks[0].status}`
+                      : "Upcoming deadlines and tool approvals will appear here."}
                   </p>
                   <div className="atlas-inset-tags">
-                    <span className="atlas-tag-warm">Local</span>
-                    <span className="atlas-tag-muted">0 pending</span>
+                    <span className="atlas-tag-warm">
+                      {pendingApprovals} approvals
+                    </span>
+                    <span className="atlas-tag-muted">{taskCount} tasks</span>
                   </div>
                 </div>
                 <div className="atlas-inset-icon-box" aria-hidden="true">

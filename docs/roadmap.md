@@ -4,14 +4,14 @@
 |---|---|---|
 | 01 | Development environment and repository foundation | Completed |
 | 02 | Application shell: frontend and backend | Completed |
-| 03 | Local AI inference | Pending |
-| 04 | Database and persistent conversations | Pending |
-| 05 | Structured context engine and provenance | Pending |
-| 06 | Document ingestion and retrieval-augmented generation | Pending |
-| 07 | ATLAS agent harness | Pending |
-| 08 | LangGraph orchestration | Pending |
-| 09 | Specialized agents | Pending |
-| 10 | GitHub integration | Pending |
+| 03 | Local AI inference | Completed |
+| 04 | Database and persistent conversations | Completed |
+| 05 | Structured context engine and provenance | Implemented (verified locally, uncommitted on `dev-prabhu`) |
+| 06 | Document ingestion and retrieval-augmented generation | Implemented (verified locally, uncommitted on `dev-prabhu`) |
+| 07 | ATLAS agent harness | Implemented (verified locally, uncommitted on `dev-prabhu`) |
+| 08 | LangGraph orchestration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
+| 09 | Specialized agents | Implemented (verified locally, uncommitted on `dev-prabhu`) |
+| 10 | GitHub integration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 11 | Gmail and Google Calendar integration | Pending |
 | 12 | Controlled task execution | Pending |
 | 13 | Proactive intelligence and scheduling | Pending |

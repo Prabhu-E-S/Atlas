@@ -1,14 +1,34 @@
-"""FastAPI application factory, health routes, and versioned /api/v1 mounting."""
+"""FastAPI application factory, lifespan DB check, health routes, and /api/v1 mounting."""
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.agents import build_default_agent_registry
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers, resolve_request_id
+from app.database.engine import DatabaseManager
+from app.documents.document_service import DocumentService
+from app.documents.embedding_service import EmbeddingService
+from app.documents.retrieval_service import RetrievalService
+from app.harness.approval_service import ApprovalService
+from app.harness.executor import ToolExecutionService
+from app.harness.registry import ToolRegistry, build_default_tool_registry
+from app.integrations.github.sync import GitHubSyncService
+from app.memory.context_service import ContextService
+from app.services.agent_workflow_service import AgentWorkflowService
+from app.services.conversation_service import ConversationService
+from app.services.model_service import ModelService
+from app.workflows.checkpointer import WorkflowCheckpointerManager
+from app.workflows.nodes import WorkflowDependencies
+
+logger = logging.getLogger("atlas.app")
 
 
 class LiveHealthResponse(BaseModel):
@@ -35,19 +55,101 @@ class ReadyHealthResponse(BaseModel):
     dependencies: dict[str, DependencyStatus]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    model_service: ModelService | None = None,
+    db_manager: DatabaseManager | None = None,
+    embedding_service: EmbeddingService | None = None,
+    tool_registry: ToolRegistry | None = None,
+    checkpointer_manager: WorkflowCheckpointerManager | None = None,
+    github_sync_service: GitHubSyncService | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
+
+    managed_db = db_manager or DatabaseManager(
+        database_url=cfg.database_url,
+        allow_sqlite=(cfg.app_env == "test"),
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        db_health = app.state.db_manager.check_health()
+        logger.info(
+            "Startup database check: status=%s schema_ready=%s",
+            db_health.status,
+            db_health.schema_ready,
+        )
+        try:
+            yield
+        finally:
+            app.state.agent_workflow_service.dispose()
+            app.state.db_manager.dispose()
 
     application = FastAPI(
         title=cfg.app_name,
         version=cfg.app_version,
         docs_url="/docs" if cfg.app_env != "local" else None,
         redoc_url=None,
+        lifespan=lifespan,
     )
 
     if settings is not None:
         application.dependency_overrides[get_settings] = lambda: cfg
+
+    application.state.model_service = model_service or ModelService.from_settings(cfg)
+    application.state.db_manager = managed_db
+    application.state.conversation_service = ConversationService(managed_db)
+    application.state.context_service = ContextService(managed_db)
+    resolved_embedding = embedding_service or EmbeddingService.from_settings(cfg)
+    retrieval = RetrievalService(
+        db_manager=managed_db,
+        embedding_service=resolved_embedding,
+    )
+    application.state.embedding_service = resolved_embedding
+    application.state.retrieval_service = retrieval
+    application.state.document_service = DocumentService(
+        settings=cfg,
+        db_manager=managed_db,
+        embedding_service=resolved_embedding,
+        retrieval_service=retrieval,
+    )
+    resolved_registry = tool_registry or build_default_tool_registry(
+        managed_db,
+        retrieval_service=retrieval,
+    )
+    resolved_registry.freeze()
+    approval_service = ApprovalService(managed_db)
+    tool_executor = ToolExecutionService(
+        settings=cfg,
+        db_manager=managed_db,
+        registry=resolved_registry,
+        approval_service=approval_service,
+    )
+    application.state.tool_registry = resolved_registry
+    application.state.approval_service = approval_service
+    application.state.tool_execution_service = tool_executor
+    application.state.github_sync_service = github_sync_service or GitHubSyncService(
+        settings=cfg,
+        db_manager=managed_db,
+    )
+
+    workflow_deps = WorkflowDependencies(
+        settings=cfg,
+        db_manager=managed_db,
+        model_service=application.state.model_service,
+        conversation_service=application.state.conversation_service,
+        context_service=application.state.context_service,
+        retrieval_service=retrieval,
+        tool_registry=resolved_registry,
+        tool_executor=tool_executor,
+        agent_registry=build_default_agent_registry(),
+    )
+    application.state.agent_workflow_service = AgentWorkflowService(
+        deps=workflow_deps,
+        approval_service=approval_service,
+        checkpointer_manager=checkpointer_manager,
+    )
 
     @application.middleware("http")
     async def attach_request_id(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
@@ -77,20 +179,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @application.get("/health/ready", response_model=ReadyHealthResponse, tags=["health"])
-    def health_ready() -> ReadyHealthResponse:
-        """Report service readiness without crashing when optional services are deferred."""
+    async def health_ready(request: Request) -> ReadyHealthResponse:
+        """Report service readiness without crashing when optional services fail."""
+        svc: ModelService = request.app.state.model_service
+        db: DatabaseManager = request.app.state.db_manager
+
+        ollama_health = await svc.health()
+        db_health = db.check_health()
+
+        is_degraded = (
+            ollama_health.status == "unavailable"
+            or db_health.status == "unavailable"
+            or (db_health.status == "reachable" and not db_health.schema_ready)
+        )
+        overall = "degraded" if is_degraded else "ready"
+
         return ReadyHealthResponse(
-            status="ready",
+            status=overall,
             service="atlas-backend",
             version=cfg.app_version,
             dependencies={
                 "database": DependencyStatus(
-                    status="not_configured",
-                    detail="Database integration is scheduled for Phase 04.",
+                    status=db_health.status,
+                    detail=db_health.detail,
                 ),
                 "ollama": DependencyStatus(
-                    status="not_configured",
-                    detail="Local model inference is scheduled for Phase 03.",
+                    status=ollama_health.status,
+                    detail=ollama_health.detail,
                 ),
             },
         )

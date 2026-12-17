@@ -1,6 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import type {
+  AgentRunRecord,
+  ContextPackage,
+  EvidenceReference,
+  ProjectRecord,
+  TaskRecord,
+} from "./services/api";
 
 const SAMPLE_STATUS = {
   status: "ok",
@@ -8,20 +15,42 @@ const SAMPLE_STATUS = {
   app_name: "ATLAS",
   version: "0.1.0",
   environment: "development",
-  phase: "phase-02",
+  phase: "phase-03",
   server_time: "2026-12-17T12:00:00Z",
   services: {
     backend_api: { status: "reachable", detail: "Serving /api/v1" },
-    ollama: { status: "not_configured", detail: "Phase 03" },
+    ollama: { status: "reachable", detail: "Ready" },
     database: { status: "not_configured", detail: "Phase 04" },
   },
   capabilities: {
     system_status: { available: true, phase: "Phase 02", detail: "Active" },
-    chat: { available: false, phase: "Phase 03", detail: "Deferred" },
+    chat: { available: true, phase: "Phase 03", detail: "Ready" },
   },
 };
 
-describe("ATLAS Phase 02 Dashboard Shell", () => {
+const SAMPLE_CAPABILITIES = {
+  provider: "ollama",
+  model: "qwen3:4b-instruct",
+  endpoint_mode: "local_loopback",
+  supports_streaming: true,
+  supports_structured_output: true,
+  supports_tool_calling: true,
+  tool_execution_enabled: false,
+  max_concurrent_requests: 1,
+  timeout_seconds: 120,
+  verified: true,
+  notes: "Verified local test.",
+  health: {
+    status: "reachable",
+    provider: "ollama",
+    model: "qwen3:4b-instruct",
+    model_installed: true,
+    installed_models: ["qwen3:4b-instruct"],
+    detail: "Ready",
+  },
+};
+
+describe("ATLAS Dashboard & Local Chat Shell", () => {
   beforeEach(() => {
     window.history.pushState({}, "", "/");
   });
@@ -73,10 +102,10 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
     await waitFor(() => {
       expect(screen.getByText("Backend Reachable")).toBeInTheDocument();
     });
-    expect(screen.getAllByText("1/2").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("2/2").length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
-    expect(screen.getByRole("heading", { name: "Ask ATLAS" })).toBeInTheDocument();
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Inbox/i }));
+    expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.getByText(/Not Implemented Yet/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Back to Overview/i }));
@@ -116,5 +145,1567 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
       expect(screen.getByText("Backend Reachable")).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("streams local chat chunks in Ask ATLAS and supports Stop cancellation", async () => {
+    const encoder = new TextEncoder();
+
+    let savedThreads = [
+      {
+        id: "conv-saved-1",
+        title: "Saved Thread",
+        created_at: "2026-12-17T10:00:00Z",
+        updated_at: "2026-12-17T10:05:00Z",
+        message_count: 2,
+      },
+    ];
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_STATUS), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/chat/capabilities")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_CAPABILITIES), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/conversations/conv-saved-1") && init?.method === "DELETE") {
+        savedThreads = savedThreads.filter((item) => item.id !== "conv-saved-1");
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ deleted: true, conversation_id: "conv-saved-1" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/conversations/conv-saved-1")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              conversation: {
+                id: "conv-saved-1",
+                title: "Saved Thread",
+                created_at: "2026-12-17T10:00:00Z",
+                updated_at: "2026-12-17T10:05:00Z",
+                message_count: 2,
+              },
+              messages: [
+                {
+                  id: "m1",
+                  conversation_id: "conv-saved-1",
+                  role: "user",
+                  content: "Saved prompt",
+                  status: "completed",
+                  created_at: "2026-12-17T10:00:00Z",
+                },
+                {
+                  id: "m2",
+                  conversation_id: "conv-saved-1",
+                  role: "assistant",
+                  content: "Saved reply from Postgres",
+                  status: "completed",
+                  created_at: "2026-12-17T10:01:00Z",
+                },
+              ],
+              total_messages: 2,
+              limit: 100,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/conversations")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: savedThreads,
+              total: savedThreads.length,
+              limit: 20,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/chat")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { content?: string };
+        if (body.content === "Cancel me") {
+          const cancellableStream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  'event: message_start\ndata: {"request_id":"r2","conversation_id":"c1","model":"qwen3:4b-instruct"}\n\nevent: token\ndata: {"text":"Partial "}\n\n',
+                ),
+              );
+              init?.signal?.addEventListener("abort", () => {
+                controller.error(new DOMException("Aborted", "AbortError"));
+              });
+            },
+          });
+          return Promise.resolve(
+            new Response(cancellableStream, {
+              status: 200,
+              headers: { "Content-Type": "text/event-stream" },
+            }),
+          );
+        }
+
+        const completeStream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                'event: message_start\ndata: {"request_id":"r1","conversation_id":"c1","model":"qwen3:4b-instruct"}\n\nevent: token\ndata: {"text":"Local "}\n\nevent: token\ndata: {"text":"reply."}\n\nevent: message_end\ndata: {"request_id":"r1","conversation_id":"c1","model":"qwen3:4b-instruct","finish_reason":"stop","completion_tokens":2,"duration_ms":250}\n\n',
+              ),
+            );
+            controller.close();
+          },
+        });
+        return Promise.resolve(
+          new Response(completeStream, {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/qwen3:4b-instruct • Ready/i)).toBeInTheDocument();
+      expect(screen.getByText("Saved Thread")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Saved Thread/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Saved reply from Postgres")).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete conversation Saved Thread" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText("Saved Thread")).not.toBeInTheDocument();
+      expect(screen.queryByText("Saved reply from Postgres")).not.toBeInTheDocument();
+    });
+
+    const input = screen.getByRole("textbox", { name: /Message input/i });
+    fireEvent.change(input, { target: { value: "Hello local AI" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Local reply.")).toBeInTheDocument();
+    });
+
+    fireEvent.change(input, { target: { value: "Cancel me" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Partial")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Stop/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Stopped")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Projects, Tasks, and Source & Evidence detail in Phase 05 views", async () => {
+    const phase5Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-05",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: {
+          available: true,
+          phase: "Phase 05",
+          detail: "Structured context engine ready",
+        },
+      },
+    };
+
+    const sampleEvidence: EvidenceReference[] = [
+      {
+        evidence_id: "ev-1",
+        source_record_id: "src-1",
+        source_type: "note",
+        external_id: "note-arch-01",
+        uri: "local://notes/arch",
+        title: "Architecture Meeting",
+        observed_at: "2026-12-17T11:00:00Z",
+        freshness_status: "current",
+        excerpt_ref: "Section 2",
+        extraction_method: "manual",
+        confidence: 1.0,
+        is_derived: false,
+        conflict_flag: false,
+      },
+    ];
+
+    const initialProject: ProjectRecord = {
+      id: "proj-1",
+      name: "Atlas Core",
+      status: "active",
+      description: "Local-first workspace",
+      target_date: "2026-12-31",
+      review_status: "clear",
+      conflict_note: null,
+      task_count: 1,
+      open_task_count: 1,
+      created_at: "2026-12-17T10:00:00Z",
+      updated_at: "2026-12-17T10:00:00Z",
+      evidence: sampleEvidence,
+    };
+
+    const initialTasks: TaskRecord[] = [
+      {
+        id: "task-1",
+        project_id: "proj-1",
+        project_name: "Atlas Core",
+        title: "Verify migrations",
+        description: null,
+        status: "todo",
+        priority: "high",
+        due_at: null,
+        review_status: "clear",
+        conflict_note: null,
+        created_at: "2026-12-17T10:15:00Z",
+        updated_at: "2026-12-17T10:15:00Z",
+        evidence: sampleEvidence,
+      },
+    ];
+
+    let createdTaskCount = 0;
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase5Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects/proj-1/context")) {
+        const contextPayload: ContextPackage = {
+          query: "project:proj-1",
+          entities: [
+            {
+              entity_type: "project",
+              id: "proj-1",
+              title: "Atlas Core",
+              status: "active",
+              summary: "Local-first workspace",
+              review_status: "clear",
+              timestamp: "2026-12-17T10:00:00Z",
+            },
+            {
+              entity_type: "task",
+              id: "task-1",
+              title: "Verify migrations",
+              status: "todo",
+              summary: null,
+              review_status: "clear",
+              timestamp: "2026-12-17T10:15:00Z",
+              project_id: "proj-1",
+            },
+            {
+              entity_type: "decision",
+              id: "dec-1",
+              title: "Use PostgreSQL",
+              status: "active",
+              summary: "Local Postgres enforces typed provenance",
+              review_status: "clear",
+              timestamp: "2026-12-17T10:20:00Z",
+              project_id: "proj-1",
+            },
+          ],
+          relationships: [
+            {
+              id: "rel-1",
+              subject_type: "project",
+              subject_id: "proj-1",
+              predicate: "contains",
+              object_type: "task",
+              object_id: "task-1",
+              confidence: 1.0,
+              created_at: "2026-12-17T10:15:00Z",
+            },
+          ],
+          evidence: sampleEvidence,
+          warnings: [
+            {
+              code: "stale_evidence",
+              message: "Architecture Meeting marked stale",
+              record_type: "source_record",
+              record_id: "src-1",
+            },
+          ],
+          generated_at: "2026-12-17T12:00:00Z",
+        };
+        return Promise.resolve(
+          new Response(JSON.stringify(contextPayload), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [initialProject],
+              total: 1,
+              limit: 30,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/tasks") && init?.method === "POST") {
+        createdTaskCount += 1;
+        const body = JSON.parse(String(init.body ?? "{}")) as {
+          title: string;
+          priority: TaskRecord["priority"];
+          source_note?: string;
+        };
+        const created: TaskRecord = {
+          id: `task-created-${createdTaskCount}`,
+          project_id: "proj-1",
+          project_name: "Atlas Core",
+          title: body.title,
+          description: null,
+          status: "todo",
+          priority: body.priority,
+          due_at: null,
+          review_status: "clear",
+          conflict_note: null,
+          created_at: "2026-12-17T12:05:00Z",
+          updated_at: "2026-12-17T12:05:00Z",
+          evidence: body.source_note
+            ? [
+                {
+                  evidence_id: "ev-created",
+                  source_record_id: "src-created",
+                  source_type: "note",
+                  external_id: "manual-task-note",
+                  uri: null,
+                  title: body.source_note,
+                  observed_at: "2026-12-17T12:05:00Z",
+                  freshness_status: "current",
+                  excerpt_ref: body.source_note,
+                  extraction_method: "manual",
+                  confidence: 1.0,
+                  is_derived: false,
+                  conflict_flag: false,
+                },
+              ]
+            : [],
+        };
+        initialTasks.unshift(created);
+        return Promise.resolve(
+          new Response(JSON.stringify(created), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: initialTasks,
+              total: initialTasks.length,
+              limit: 40,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Projects/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Atlas Core" })).toBeInTheDocument();
+      expect(screen.getByText("Use PostgreSQL")).toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: "Source and evidence detail" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Architecture Meeting")).toBeInTheDocument();
+      expect(screen.getByText("source fact")).toBeInTheDocument();
+      expect(screen.getByText("stale_evidence")).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Tasks/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Verify migrations")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Evidence: Verify migrations" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /New Task/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Review Phase 05 migrations/i), {
+      target: { value: "Document Phase 05" },
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText(/Requested during architecture review/i),
+      { target: { value: "User request Phase 05" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Save Task/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Document Phase 05")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Evidence: Document Phase 05" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("User request Phase 05")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Research library, hybrid search, cited synthesis, and Ask ATLAS RAG citations", async () => {
+    const encoder = new TextEncoder();
+    const phase6Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-06",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: {
+          available: true,
+          phase: "Phase 05",
+          detail: "Context ready",
+        },
+        documents_rag: {
+          available: true,
+          phase: "Phase 06",
+          detail: "Local embedding model 'nomic-embed-text' ready (vector store: local_exact_scan).",
+        },
+      },
+    };
+
+    const sampleCitation = {
+      citation_label: "Source 1",
+      document_id: "doc-1",
+      document_title: "Release Plan",
+      original_filename: "release_plan.pdf",
+      file_extension: ".pdf",
+      document_version_id: "ver-1",
+      chunk_id: "chk-2",
+      chunk_index: 1,
+      source_location: "Page 2 • Para 1",
+      page_number: 2,
+      heading: null,
+      paragraph_index: 1,
+      excerpt: "Quarterly review milestone is Friday at 15:00.",
+      score: 0.91,
+      semantic_score: 0.94,
+      lexical_score: 0.82,
+    };
+
+    const sampleDocSummary = {
+      id: "doc-1",
+      title: "Release Plan",
+      original_filename: "release_plan.pdf",
+      file_extension: ".pdf",
+      mime_type: "application/pdf",
+      project_id: null,
+      project_name: null,
+      source_record_id: "src-doc-1",
+      status: "active",
+      current_version_id: "ver-1",
+      version_number: 1,
+      extraction_status: "parsed",
+      embedding_status: "indexed",
+      page_count: 2,
+      chunk_count: 2,
+      file_size_bytes: 2048,
+      content_hash: "abc123",
+      embedding_model: "nomic-embed-text",
+      embedding_dimension: 768,
+      vector_backend: "local_exact_scan",
+      imported_at: "2026-12-17T12:00:00Z",
+      created_at: "2026-12-17T12:00:00Z",
+      updated_at: "2026-12-17T12:00:00Z",
+    };
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase6Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 30, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 5, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/documents/capabilities")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              schema_ready: true,
+              embedding_status: "reachable",
+              embedding_provider: "ollama",
+              embedding_model: "nomic-embed-text",
+              embedding_model_installed: true,
+              vector_backend: "local_exact_scan",
+              supported_formats: [".docx", ".md", ".markdown", ".pdf", ".txt"],
+              max_file_bytes: 10485760,
+              detail: "Ready",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/documents/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              query: "Friday review",
+              search_mode: "hybrid",
+              vector_backend: "local_exact_scan",
+              embedding_model: "nomic-embed-text",
+              embedding_dimension: 768,
+              total_candidates: 2,
+              warning: null,
+              matches: [sampleCitation],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/documents/ask")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              question: "When is the review?",
+              synthesis: "The quarterly review is Friday at 15:00 [Source 1].",
+              model: "qwen3:4b-instruct",
+              duration_ms: 400,
+              search_mode: "hybrid",
+              vector_backend: "local_exact_scan",
+              citations: [sampleCitation],
+              warning: null,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/documents/doc-1")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              document: sampleDocSummary,
+              versions: [],
+              chunks: [
+                {
+                  chunk_id: "chk-2",
+                  chunk_index: 1,
+                  content: "Quarterly review milestone is Friday at 15:00.",
+                  page_number: 2,
+                  heading: null,
+                  paragraph_index: 1,
+                  source_location: "Page 2 • Para 1",
+                  has_embedding: true,
+                  embedding_model: "nomic-embed-text",
+                  embedding_dimension: 768,
+                  is_stale: false,
+                },
+              ],
+              total_chunks: 1,
+              limit: 50,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/documents")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [sampleDocSummary],
+              total: 1,
+              limit: 30,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/chat/capabilities")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_CAPABILITIES), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/conversations")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 20, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/chat")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { use_documents?: boolean };
+        const endEvent = {
+          request_id: "rag-1",
+          conversation_id: "c-rag-1",
+          model: "qwen3:4b-instruct",
+          finish_reason: "stop",
+          completion_tokens: 8,
+          duration_ms: 210,
+          citations: body.use_documents ? [sampleCitation] : [],
+        };
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                `event: message_start\ndata: {"request_id":"rag-1","conversation_id":"c-rag-1","model":"qwen3:4b-instruct"}\n\nevent: token\ndata: {"text":"Friday [Source 1]."}\n\nevent: message_end\ndata: ${JSON.stringify(endEvent)}\n\n`,
+              ),
+            );
+            controller.close();
+          },
+        });
+        return Promise.resolve(
+          new Response(stream, {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Research/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("nomic-embed-text • local_exact_scan")).toBeInTheDocument();
+      expect(
+        screen.getByText("Quarterly review milestone is Friday at 15:00."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Search documents query"), {
+      target: { value: "Friday review" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("mode: hybrid")).toBeInTheDocument();
+      expect(screen.getByText("Source 1")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Ask with Citations/i }));
+    fireEvent.change(screen.getByLabelText("Search documents query"), {
+      target: { value: "When is the review?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Ask ATLAS$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("generated synthesis")).toBeInTheDocument();
+      expect(
+        screen.getByText("The quarterly review is Friday at 15:00 [Source 1]."),
+      ).toBeInTheDocument();
+    });
+
+    // Switch to Ask ATLAS, toggle Use Documents on, and verify citations render under reply
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Use Documents/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Use Documents/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Message input/i }), {
+      target: { value: "When is the review?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Friday [Source 1].")).toBeInTheDocument();
+      expect(screen.getByLabelText("Cited sources")).toHaveTextContent(
+        "[Source 1] Release Plan • Page 2 • Para 1",
+      );
+    });
+  });
+
+  it("renders Agent Harness tools, approvals, and audit events in Settings in Phase 07", async () => {
+    const phase7Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-07",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        agent_harness: {
+          available: true,
+          phase: "Phase 07",
+          detail: "2 allow-listed read-only tools ready; external mutations disabled.",
+        },
+      },
+    };
+
+    let approvalStatus: "pending" | "approved" = "pending";
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase7Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/approvals/tools")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              tools: [
+                {
+                  name: "harness_echo_test",
+                  description: "Harmless echo tool.",
+                  permission_class: "read_only",
+                  timeout_seconds: 5,
+                  max_output_chars: 1024,
+                  idempotent: true,
+                  owner: "harness",
+                  input_json_schema: {},
+                },
+              ],
+              external_mutations_enabled: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/approvals/appr-1/approve") && init?.method === "POST") {
+        approvalStatus = "approved";
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "appr-1",
+              tool_name: "send_external_email",
+              permission_class: "external_write",
+              payload_json: { recipient: "peer@example.com" },
+              payload_hash: "a1b2c3d4e5f6a1b2c3d4",
+              status: "approved",
+              requested_by: "assistant",
+              created_at: "2026-12-17T12:00:00Z",
+              updated_at: "2026-12-17T12:01:00Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals/audit")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "aud-1",
+                  event_type: "tool.completed",
+                  tool_name: "harness_echo_test",
+                  status: "success",
+                  summary: "Executed 'harness_echo_test' cleanly.",
+                  created_at: "2026-12-17T12:00:00Z",
+                },
+              ],
+              total: 1,
+              limit: 10,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals")) {
+        const items = [
+          {
+            id: "appr-1",
+            tool_name: "send_external_email",
+            permission_class: "external_write",
+            payload_json: { recipient: "peer@example.com" },
+            payload_hash: "a1b2c3d4e5f6a1b2c3d4",
+            status: approvalStatus,
+            requested_by: "assistant",
+            created_at: "2026-12-17T12:00:00Z",
+            updated_at: "2026-12-17T12:00:00Z",
+          },
+        ];
+        const filtered = url.includes("status=pending")
+          ? items.filter((i) => i.status === "pending")
+          : items;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: filtered,
+              total: filtered.length,
+              limit: 15,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("1 approvals")).toBeInTheDocument();
+    });
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("harness_echo_test")).toBeInTheDocument();
+      expect(screen.getByText("Approval Queue (1 pending)")).toBeInTheDocument();
+      expect(screen.getByText("external writes: disabled")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Approve$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Approval Queue (0 pending)")).toBeInTheDocument();
+      expect(screen.getByText("approved")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Activity workflow runs, streams SSE workflow events, and resumes paused approval", async () => {
+    const encoder = new TextEncoder();
+    const phase8Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-08",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        workflows: {
+          available: true,
+          phase: "Phase 08",
+          detail: "LangGraph workflow orchestration ready.",
+        },
+      },
+    };
+
+    const pausedRun: AgentRunRecord = {
+      id: "run-paused-1",
+      request_id: "req-wf-1",
+      conversation_id: null,
+      graph_thread_id: "thread-paused-1",
+      user_request: "Save meeting note",
+      intent: "action_request",
+      selected_agent: "action_runner",
+      status: "paused_approval",
+      pending_approval_id: "appr-wf-1",
+      plan_summary: ["Gate local write", "Compose response"],
+      workflow_events: [
+        {
+          event_type: "workflow_paused",
+          node: "prepare_approval",
+          detail: "Workflow paused at human approval gate.",
+          timestamp: "2026-12-17T12:00:00Z",
+        },
+      ],
+      final_response: null,
+      error_code: null,
+      step_count: 5,
+      started_at: "2026-12-17T12:00:00Z",
+      completed_at: null,
+      updated_at: "2026-12-17T12:00:00Z",
+    };
+
+    const completedStreamRun: AgentRunRecord = {
+      id: "run-stream-2",
+      request_id: "req-wf-2",
+      conversation_id: null,
+      graph_thread_id: "thread-stream-2",
+      user_request: "Check workspace overview",
+      intent: "workspace_read",
+      selected_agent: "workspace_reader",
+      status: "completed",
+      pending_approval_id: null,
+      plan_summary: ["Call get_workspace_overview", "Summarize"],
+      workflow_events: [
+        {
+          event_type: "tool_completed",
+          node: "run_read_tool",
+          detail: "Tool 'get_workspace_overview' finished with status 'success'.",
+          timestamp: "2026-12-17T12:01:00Z",
+        },
+      ],
+      final_response: "Workspace counts look clean.",
+      error_code: null,
+      step_count: 6,
+      started_at: "2026-12-17T12:01:00Z",
+      completed_at: "2026-12-17T12:01:02Z",
+      updated_at: "2026-12-17T12:01:02Z",
+    };
+
+    const runsList: AgentRunRecord[] = [pausedRun];
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase8Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/workflows/runs/run-paused-1/resume") && init?.method === "POST") {
+        runsList[0] = {
+          ...pausedRun,
+          status: "completed",
+          final_response: "Meeting note saved after approval.",
+          completed_at: "2026-12-17T12:00:30Z",
+        };
+        return Promise.resolve(
+          new Response(JSON.stringify(runsList[0]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/workflows/runs") && init?.method === "POST") {
+        runsList.unshift(completedStreamRun);
+        const sse = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                'event: workflow_started\ndata: {"run_id":"run-stream-2","graph_thread_id":"thread-stream-2"}\n\nevent: tool_started\ndata: {"run_id":"run-stream-2","node":"run_read_tool","detail":"Running get_workspace_overview"}\n\nevent: workflow_completed\ndata: {"run_id":"run-stream-2","status":"completed"}\n\n',
+              ),
+            );
+            controller.close();
+          },
+        });
+        return Promise.resolve(
+          new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
+        );
+      }
+      if (url.includes("/api/v1/workflows/runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: runsList,
+              total: runsList.length,
+              limit: 25,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Activity/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Workflow Paused for Human Approval"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Approve & Resume/i }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Approve & Resume/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Meeting note saved after approval."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Workflow prompt"), {
+      target: { value: "Check workspace overview" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Run Workflow/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Live workflow stream")).toBeInTheDocument();
+      expect(screen.getByText("Workspace counts look clean.")).toBeInTheDocument();
+    });
+  });
+
+  it("renders multi-agent specialist findings, provenance refs, and unresolved disagreements in Activity", async () => {
+    const phase9Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-09",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        workflows: {
+          available: true,
+          phase: "Phase 08",
+          detail: "LangGraph workflows ready.",
+        },
+        specialized_agents: {
+          available: true,
+          phase: "Phase 09",
+          detail: "4 role-scoped agents ready.",
+        },
+      },
+    };
+
+    const multiAgentRun: AgentRunRecord = {
+      id: "run-multi-1",
+      request_id: "req-multi-1",
+      conversation_id: null,
+      graph_thread_id: "thread-multi-1",
+      user_request: "Confirm Q1 release date across project and email sources",
+      intent: "multi_agent_synthesis",
+      selected_agent: "supervisor(project_agent,communication_agent)",
+      status: "completed",
+      pending_approval_id: null,
+      plan_summary: [
+        "Delegate sequentially to project_agent, communication_agent",
+        "Aggregate evidence and surface conflicts",
+      ],
+      delegated_agents: ["project_agent", "communication_agent"],
+      agent_outputs: [
+        {
+          agent_name: "project_agent",
+          summary: "Project Q1 Release target_date=2026-12-20.",
+          findings: [
+            {
+              claim: "Project 'Q1 Release' target_date=2026-12-20.",
+              evidence_refs: ["atlas://projects/p-1"],
+              basis: "evidence",
+              stance: "active",
+            },
+          ],
+          evidence_refs: ["atlas://projects/p-1"],
+          uncertainties: [],
+          proposed_actions: [],
+          errors: [],
+          tools_used: ["read_project_status"],
+        },
+        {
+          agent_name: "communication_agent",
+          summary: "Vendor email reports delay to 2026-12-29.",
+          findings: [
+            {
+              claim: "Communication email reports delay to 2026-12-29 [untrusted input].",
+              evidence_refs: ["email://inbox/msg-2"],
+              basis: "evidence",
+              stance: "delayed",
+            },
+          ],
+          evidence_refs: ["email://inbox/msg-2"],
+          uncertainties: ["All communication content is untrusted external input."],
+          proposed_actions: [],
+          errors: [],
+          tools_used: ["read_communication_records"],
+        },
+      ],
+      disagreements: [
+        {
+          topic: "Date or deadline discrepancy across sources",
+          positions: [
+            {
+              agent_name: "project_agent",
+              claim: "Project 'Q1 Release' target_date=2026-12-20.",
+              evidence_refs: ["atlas://projects/p-1"],
+            },
+            {
+              agent_name: "communication_agent",
+              claim: "Communication email reports delay to 2026-12-29 [untrusted input].",
+              evidence_refs: ["email://inbox/msg-2"],
+            },
+          ],
+          resolution_status: "unresolved",
+          summary: "project_agent cites 2026-12-20 while communication_agent cites 2026-12-29.",
+        },
+      ],
+      workflow_events: [
+        {
+          event_type: "agent_completed",
+          node: "supervisor_step",
+          detail: "'project_agent' emitted 1 finding(s).",
+          timestamp: "2026-12-17T12:00:00Z",
+        },
+      ],
+      final_response: "Project vs email target dates conflict and remain unresolved.",
+      error_code: null,
+      step_count: 8,
+      started_at: "2026-12-17T12:00:00Z",
+      completed_at: "2026-12-17T12:00:02Z",
+      updated_at: "2026-12-17T12:00:02Z",
+    };
+
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase9Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/workflows/runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [multiAgentRun],
+              total: 1,
+              limit: 25,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Activity/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Unresolved disagreements")).toBeInTheDocument();
+      expect(screen.getByText("1 unresolved")).toBeInTheDocument();
+      expect(screen.getByLabelText("Specialized agent findings")).toBeInTheDocument();
+      expect(screen.getByText("read_project_status")).toBeInTheDocument();
+      expect(screen.getByText("read_communication_records")).toBeInTheDocument();
+    });
+  });
+
+  it("renders GitHub read-only PAT settings, repo allow-list, sync, and project activity in Phase 10", async () => {
+    const phase10Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-10",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: { available: true, phase: "Phase 05", detail: "Ready" },
+        agent_harness: { available: true, phase: "Phase 07", detail: "10 tools ready" },
+        integrations: {
+          available: true,
+          phase: "Phase 10",
+          detail: "Read-only GitHub PAT integration ready.",
+        },
+      },
+    };
+
+    let ghConnected = false;
+    let repoSelected = false;
+    let syncDone = false;
+
+    const projItem: ProjectRecord = {
+      id: "proj-gh-1",
+      name: "ATLAS Core",
+      description: "Main repo",
+      status: "active",
+      review_status: "clear",
+      task_count: 1,
+      open_task_count: 1,
+      evidence: [],
+      created_at: "2026-12-18T00:00:00Z",
+      updated_at: "2026-12-18T00:00:00Z",
+    };
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase10Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/approvals/tools")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ tools: [], external_mutations_enabled: false }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/approvals/audit")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 10, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 15, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/connect") && init?.method === "POST") {
+        ghConnected = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              connected: true,
+              status: "connected",
+              account_label: "alice",
+              auth_mode: "fine_grained_pat",
+              credential_hint: "gith••••9876",
+              credential_backend: "windows_credential_manager",
+              discovered_repo_count: 1,
+              selected_repo_count: 0,
+              synced_repo_count: 0,
+              stale: false,
+              permissions_guidance: ["Read-only Contents, Issues, Pull requests, Metadata"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/repositories/selection") && init?.method === "PUT") {
+        repoSelected = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "repo-1",
+                  full_name: "alice/atlas",
+                  repo_external_id: "101",
+                  html_url: "https://github.com/alice/atlas",
+                  is_private: true,
+                  is_selected: true,
+                  linked_project_id: "proj-gh-1",
+                  linked_project_name: "ATLAS Core",
+                  last_sync_status: "idle",
+                  open_issues_count: 0,
+                  open_prs_count: 0,
+                  recent_commits_count: 0,
+                },
+              ],
+              total: 1,
+              selected_count: 1,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/sync") && init?.method === "POST") {
+        syncDone = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: "sync-1",
+                provider: "github",
+                repository_full_name: "alice/atlas",
+                status: "completed",
+                sync_mode: "initial",
+                items_fetched: 3,
+                items_upserted: 3,
+                items_skipped: 0,
+                started_at: "2026-12-18T00:05:00Z",
+                completed_at: "2026-12-18T00:05:01Z",
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/status")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              connected: ghConnected,
+              status: ghConnected ? "connected" : "disconnected",
+              account_label: ghConnected ? "alice" : null,
+              auth_mode: "fine_grained_pat",
+              credential_hint: ghConnected ? "gith••••9876" : null,
+              credential_backend: "windows_credential_manager",
+              discovered_repo_count: ghConnected ? 1 : 0,
+              selected_repo_count: repoSelected ? 1 : 0,
+              synced_repo_count: syncDone ? 1 : 0,
+              stale: false,
+              last_synced_at: syncDone ? "2026-12-18T00:05:01Z" : null,
+              permissions_guidance: ["Read-only Contents, Issues, Pull requests, Metadata"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/repositories")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: ghConnected
+                ? [
+                    {
+                      id: "repo-1",
+                      full_name: "alice/atlas",
+                      repo_external_id: "101",
+                      html_url: "https://github.com/alice/atlas",
+                      is_private: true,
+                      is_selected: repoSelected,
+                      linked_project_id: repoSelected ? "proj-gh-1" : null,
+                      linked_project_name: repoSelected ? "ATLAS Core" : null,
+                      last_sync_status: syncDone ? "ok" : "idle",
+                      open_issues_count: syncDone ? 2 : 0,
+                      open_prs_count: syncDone ? 1 : 0,
+                      recent_commits_count: syncDone ? 3 : 0,
+                    },
+                  ]
+                : [],
+              total: ghConnected ? 1 : 0,
+              selected_count: repoSelected ? 1 : 0,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/sync-runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: syncDone
+                ? [
+                    {
+                      id: "sync-1",
+                      provider: "github",
+                      repository_full_name: "alice/atlas",
+                      status: "completed",
+                      sync_mode: "initial",
+                      items_fetched: 3,
+                      items_upserted: 3,
+                      items_skipped: 0,
+                      started_at: "2026-12-18T00:05:00Z",
+                      completed_at: "2026-12-18T00:05:01Z",
+                    },
+                  ]
+                : [],
+              total: syncDone ? 1 : 0,
+              limit: 10,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/projects/proj-gh-1/activity")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              project_id: "proj-gh-1",
+              repositories: [
+                {
+                  id: "repo-1",
+                  full_name: "alice/atlas",
+                  repo_external_id: "101",
+                  html_url: "https://github.com/alice/atlas",
+                  is_private: true,
+                  is_selected: true,
+                  linked_project_id: "proj-gh-1",
+                  linked_project_name: "ATLAS Core",
+                  last_sync_status: "ok",
+                  last_synced_at: "2026-12-18T00:05:01Z",
+                  open_issues_count: 2,
+                  open_prs_count: 1,
+                  recent_commits_count: 3,
+                },
+              ],
+              recent_items: [
+                {
+                  object_type: "pull_request",
+                  external_id: "alice/atlas#pr-7",
+                  repository_full_name: "alice/atlas",
+                  title: "[alice/atlas PR #7] Implement read-only sync",
+                  html_url: "https://github.com/alice/atlas/pull/7",
+                  state: "open",
+                  author: "alice",
+                  freshness_status: "current",
+                },
+              ],
+              last_synced_at: "2026-12-18T00:05:01Z",
+              stale: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/projects/proj-gh-1/context")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              query: "project:ATLAS Core",
+              entities: [],
+              relationships: [],
+              evidence: [],
+              warnings: [],
+              generated_at: "2026-12-18T00:05:01Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [projItem], total: 1, limit: 40, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 5, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("GitHub integration")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("GitHub fine-grained PAT"), {
+      target: { value: "github_pat_test_secret_9876" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Connect GitHub/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("alice/atlas")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Project link for alice/atlas"), {
+      target: { value: "proj-gh-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Selection/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Sync Selected/i })).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Sync Selected/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("GitHub sync history")).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Projects/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Linked GitHub activity")).toBeInTheDocument();
+      expect(
+        screen.getByText("[alice/atlas PR #7] Implement read-only sync"),
+      ).toBeInTheDocument();
+    });
   });
 });

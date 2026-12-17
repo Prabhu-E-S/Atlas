@@ -1,15 +1,35 @@
 import { AppShell } from "./app/AppShell";
 import { RouterProvider, useRouter } from "./app/router";
+import { ActivityView } from "./features/activity/ActivityView";
+import { AskAtlasView } from "./features/chat/AskAtlasView";
 import { NotImplementedView } from "./features/placeholders/NotImplementedView";
+import { ProjectsView } from "./features/projects/ProjectsView";
+import { ResearchView } from "./features/research/ResearchView";
 import { OverviewDashboard } from "./features/system/OverviewDashboard";
 import { SettingsSystemView } from "./features/system/SettingsSystemView";
 import { SystemStatusProvider } from "./features/system/SystemStatusContext";
+import { TasksView } from "./features/tasks/TasksView";
 
 function ActiveRouteView() {
   const { currentRoute } = useRouter();
 
   if (currentRoute.id === "overview") {
     return <OverviewDashboard />;
+  }
+  if (currentRoute.id === "ask") {
+    return <AskAtlasView />;
+  }
+  if (currentRoute.id === "projects") {
+    return <ProjectsView />;
+  }
+  if (currentRoute.id === "tasks") {
+    return <TasksView />;
+  }
+  if (currentRoute.id === "research") {
+    return <ResearchView />;
+  }
+  if (currentRoute.id === "activity") {
+    return <ActivityView />;
   }
   if (currentRoute.id === "settings") {
     return <SettingsSystemView />;
