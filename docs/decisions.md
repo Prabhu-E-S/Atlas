@@ -20,3 +20,13 @@
 - **Decision:** Standardize backend HTTP/validation/domain/unexpected errors via `app/core/errors.py` (`{ code, message, request_id, field_errors }`, catching `StarletteHTTPException` as well as `RequestValidationError` and `AtlasAPIError`) and route all browser requests through `frontend/src/services/api.ts` with timeout and `AbortController` support.
 - **Rationale:** Prevents stack-trace leakage, preserves correlation IDs across layers, and provides uniform loading/offline/retry handling in React.
 
+## ADR-006: Local `qwen3:4b-instruct` via Loopback Ollama & Single-Slot Concurrency (Phase 03)
+- **Decision:** Connect `ModelService` exclusively to local Ollama (`http://127.0.0.1:11434`, rejecting non-loopback endpoints) using `qwen3:4b-instruct` (`Q4_K_M`, 4.0B params, 2.5 GB disk, ~3.2 GB RAM), with `model_max_concurrent_requests=1`, `ollama_timeout_seconds=120`, and `tool_execution_enabled=False`.
+- **Empirical Benchmark (2026-12-17 on this Windows laptop, 15.7 GB RAM, CPU runner):**
+  - Cold model load: `27.36s` (warm loads: `0.01–0.02s`).
+  - Throughput: `5.4–6.7 tokens/s` (`100% CPU` allocation via `llamacpp`, `4096` context).
+  - Everyday Q&A & Long Input (~120 log lines): coherent answers (`34.55s` cold, `49.79s` long prompt eval).
+  - Structured JSON schema output (`format`): passed (`{"count": 3, "status": "completed"}`).
+  - Tool-call-like prompt (`tools`): emitted valid `tool_calls` JSON (`get_project_status`), though model output remains untrusted and no tools execute until Phase 07/08 harness validation.
+- **Rationale:** Running on CPU with ~3.2 GB footprint makes single-concurrency enforcement and generous 120s timeout essential to protect system responsiveness and avoid overlapping generation failures. Unknown/unbenchmarked models default to `verified=False` with structured/tool support disabled until tested.
+

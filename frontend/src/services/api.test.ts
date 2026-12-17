@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClientError, fetchSystemStatus } from "./api";
+import { ApiClientError, fetchSystemStatus, streamChatMessage } from "./api";
 
 describe("API client", () => {
   afterEach(() => {
@@ -116,6 +116,76 @@ describe("API client", () => {
     });
     await vi.advanceTimersByTimeAsync(300);
     await expectation;
+  });
+
+  it("parses split SSE chunks without dropping or duplicating tokens", async () => {
+    const encoder = new TextEncoder();
+    const chunks = [
+      'event: message_start\ndata: {"request_id":"r1","conversation_id":"c1","model":"qwen3:4b-instruct"}\n\nevent: token\nda',
+      'ta: {"text":"Hello "}\n\nevent: token\ndata: {"text":"world"}\n\nevent: message_end\ndata: {"request_id":"r1","conversation_id":"c1","model":"qwen3:4b-instruct","finish_reason":"stop","completion_tokens":2,"duration_ms":42}\n\n',
+    ];
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const c of chunks) {
+          controller.enqueue(encoder.encode(c));
+        }
+        controller.close();
+      },
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      ),
+    );
+
+    const tokens: string[] = [];
+    let endedModel = "";
+
+    await streamChatMessage(
+      { content: "Hi" },
+      {
+        onToken: (text) => tokens.push(text),
+        onEnd: (ev) => {
+          endedModel = ev.model;
+        },
+      },
+    );
+
+    expect(tokens).toEqual(["Hello ", "world"]);
+    expect(endedModel).toBe("qwen3:4b-instruct");
+  });
+
+  it("handles 429 model_busy error envelope cleanly during chat", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            code: "model_busy",
+            message: "Local model is busy.",
+            request_id: "req-busy-1",
+          }),
+          {
+            status: 429,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      ),
+    );
+
+    await expect(
+      streamChatMessage({ content: "Hi" }, {}),
+    ).rejects.toMatchObject({
+      code: "model_busy",
+      status: 429,
+      requestId: "req-busy-1",
+    });
   });
 });
 

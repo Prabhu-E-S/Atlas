@@ -6,8 +6,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
+from app.api.deps import get_model_service
 from app.core.config import Settings, get_settings
 from app.core.errors import resolve_request_id
+from app.services.model_service import ModelService
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -42,15 +44,21 @@ class SystemStatusResponse(BaseModel):
 
 
 @router.get("/status", response_model=SystemStatusResponse)
-def get_system_status(
+async def get_system_status(
     request: Request,
     settings: Settings = Depends(get_settings),  # noqa: B008
+    model_service: ModelService = Depends(get_model_service),  # noqa: B008
 ) -> SystemStatusResponse:
     """Return application version, local service reachability, and capability state.
 
     Never exposes environment variables, filesystem paths, database URLs, or credentials.
     """
     request_id = resolve_request_id(request)
+    ollama_health = await model_service.health()
+
+    overall_status: Literal["ok", "degraded"] = (
+        "degraded" if ollama_health.status == "unavailable" else "ok"
+    )
 
     services = {
         "backend_api": ServiceReachability(
@@ -58,8 +66,8 @@ def get_system_status(
             detail="Local FastAPI application is serving /api/v1 requests.",
         ),
         "ollama": ServiceReachability(
-            status="not_configured",
-            detail="Local Ollama inference connects in Phase 03.",
+            status=ollama_health.status,
+            detail=ollama_health.detail,
         ),
         "database": ServiceReachability(
             status="not_configured",
@@ -74,9 +82,9 @@ def get_system_status(
             detail="Versioned API boundary and system observability active.",
         ),
         "chat": CapabilityState(
-            available=False,
+            available=ollama_health.status == "reachable",
             phase="Phase 03",
-            detail="Local Ollama chat streaming connects in Phase 03.",
+            detail=ollama_health.detail,
         ),
         "conversations": CapabilityState(
             available=False,
@@ -111,7 +119,7 @@ def get_system_status(
     }
 
     return SystemStatusResponse(
-        status="ok",
+        status=overall_status,
         request_id=request_id,
         app_name=settings.app_name,
         version=settings.app_version,
@@ -121,4 +129,3 @@ def get_system_status(
         services=services,
         capabilities=capabilities,
     )
-

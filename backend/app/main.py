@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers, resolve_request_id
+from app.services.model_service import ModelService
 
 
 class LiveHealthResponse(BaseModel):
@@ -35,7 +36,10 @@ class ReadyHealthResponse(BaseModel):
     dependencies: dict[str, DependencyStatus]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    model_service: ModelService | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
 
@@ -48,6 +52,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if settings is not None:
         application.dependency_overrides[get_settings] = lambda: cfg
+
+    application.state.model_service = model_service or ModelService.from_settings(cfg)
 
     @application.middleware("http")
     async def attach_request_id(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
@@ -77,10 +83,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @application.get("/health/ready", response_model=ReadyHealthResponse, tags=["health"])
-    def health_ready() -> ReadyHealthResponse:
-        """Report service readiness without crashing when optional services are deferred."""
+    async def health_ready(request: Request) -> ReadyHealthResponse:
+        """Report service readiness without crashing when optional services fail."""
+        svc: ModelService = request.app.state.model_service
+        ollama_health = await svc.health()
+        overall = "degraded" if ollama_health.status == "unavailable" else "ready"
+
         return ReadyHealthResponse(
-            status="ready",
+            status=overall,
             service="atlas-backend",
             version=cfg.app_version,
             dependencies={
@@ -89,8 +99,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     detail="Database integration is scheduled for Phase 04.",
                 ),
                 "ollama": DependencyStatus(
-                    status="not_configured",
-                    detail="Local model inference is scheduled for Phase 03.",
+                    status=ollama_health.status,
+                    detail=ollama_health.detail,
                 ),
             },
         )

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-02"
+    app_phase: str = "phase-03"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
@@ -27,10 +27,17 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     frontend_origin: str = "http://127.0.0.1:5173"
 
-    # Optional service configurations deferred to later phases (Phases 03-04)
+    # Local Ollama inference settings (Phase 03)
+    ollama_base_url: str | None = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3:4b-instruct"
+    ollama_timeout_seconds: float = Field(default=120.0, ge=5.0, le=300.0)
+    ollama_connect_timeout_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
+    model_max_input_chars: int = Field(default=8000, ge=100, le=32000)
+    model_max_output_tokens: int = Field(default=512, ge=32, le=2048)
+    model_max_concurrent_requests: int = Field(default=1, ge=1, le=2)
+
+    # Optional service configurations deferred to later phases (Phase 04+)
     database_url: str | None = None
-    ollama_base_url: str | None = None
-    ollama_model: str | None = None
     data_dir: Path = Path("D:/Projects/Atlas/data")
 
 

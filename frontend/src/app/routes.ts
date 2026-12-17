@@ -37,7 +37,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Ask ATLAS",
     group: "MAIN",
     phase: "Phase 03",
-    implemented: false,
+    implemented: true,
     summary: "Local model chat with streaming responses and source citations.",
   },
   {

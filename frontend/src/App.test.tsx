@@ -8,20 +8,42 @@ const SAMPLE_STATUS = {
   app_name: "ATLAS",
   version: "0.1.0",
   environment: "development",
-  phase: "phase-02",
+  phase: "phase-03",
   server_time: "2026-12-17T12:00:00Z",
   services: {
     backend_api: { status: "reachable", detail: "Serving /api/v1" },
-    ollama: { status: "not_configured", detail: "Phase 03" },
+    ollama: { status: "reachable", detail: "Ready" },
     database: { status: "not_configured", detail: "Phase 04" },
   },
   capabilities: {
     system_status: { available: true, phase: "Phase 02", detail: "Active" },
-    chat: { available: false, phase: "Phase 03", detail: "Deferred" },
+    chat: { available: true, phase: "Phase 03", detail: "Ready" },
   },
 };
 
-describe("ATLAS Phase 02 Dashboard Shell", () => {
+const SAMPLE_CAPABILITIES = {
+  provider: "ollama",
+  model: "qwen3:4b-instruct",
+  endpoint_mode: "local_loopback",
+  supports_streaming: true,
+  supports_structured_output: true,
+  supports_tool_calling: true,
+  tool_execution_enabled: false,
+  max_concurrent_requests: 1,
+  timeout_seconds: 120,
+  verified: true,
+  notes: "Verified local test.",
+  health: {
+    status: "reachable",
+    provider: "ollama",
+    model: "qwen3:4b-instruct",
+    model_installed: true,
+    installed_models: ["qwen3:4b-instruct"],
+    detail: "Ready",
+  },
+};
+
+describe("ATLAS Dashboard & Local Chat Shell", () => {
   beforeEach(() => {
     window.history.pushState({}, "", "/");
   });
@@ -73,10 +95,10 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
     await waitFor(() => {
       expect(screen.getByText("Backend Reachable")).toBeInTheDocument();
     });
-    expect(screen.getAllByText("1/2").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("2/2").length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
-    expect(screen.getByRole("heading", { name: "Ask ATLAS" })).toBeInTheDocument();
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Projects/i }));
+    expect(screen.getByRole("heading", { name: "Projects" })).toBeInTheDocument();
     expect(screen.getByText(/Not Implemented Yet/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Back to Overview/i }));
@@ -116,5 +138,102 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
       expect(screen.getByText("Backend Reachable")).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("streams local chat chunks in Ask ATLAS and supports Stop cancellation", async () => {
+    const encoder = new TextEncoder();
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_STATUS), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/chat/capabilities")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_CAPABILITIES), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/chat")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { content?: string };
+        if (body.content === "Cancel me") {
+          const cancellableStream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  'event: message_start\ndata: {"request_id":"r2","conversation_id":"c1","model":"qwen3:4b-instruct"}\n\nevent: token\ndata: {"text":"Partial "}\n\n',
+                ),
+              );
+              init?.signal?.addEventListener("abort", () => {
+                controller.error(new DOMException("Aborted", "AbortError"));
+              });
+            },
+          });
+          return Promise.resolve(
+            new Response(cancellableStream, {
+              status: 200,
+              headers: { "Content-Type": "text/event-stream" },
+            }),
+          );
+        }
+
+        const completeStream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                'event: message_start\ndata: {"request_id":"r1","conversation_id":"c1","model":"qwen3:4b-instruct"}\n\nevent: token\ndata: {"text":"Local "}\n\nevent: token\ndata: {"text":"reply."}\n\nevent: message_end\ndata: {"request_id":"r1","conversation_id":"c1","model":"qwen3:4b-instruct","finish_reason":"stop","completion_tokens":2,"duration_ms":250}\n\n',
+              ),
+            );
+            controller.close();
+          },
+        });
+        return Promise.resolve(
+          new Response(completeStream, {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/qwen3:4b-instruct • Ready/i)).toBeInTheDocument();
+    });
+
+    const input = screen.getByRole("textbox", { name: /Message input/i });
+    fireEvent.change(input, { target: { value: "Hello local AI" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Local reply.")).toBeInTheDocument();
+    });
+
+    fireEvent.change(input, { target: { value: "Cancel me" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Partial")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Stop/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Stopped")).toBeInTheDocument();
+    });
   });
 });

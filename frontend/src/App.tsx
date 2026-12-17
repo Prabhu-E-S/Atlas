@@ -1,5 +1,6 @@
 import { AppShell } from "./app/AppShell";
 import { RouterProvider, useRouter } from "./app/router";
+import { AskAtlasView } from "./features/chat/AskAtlasView";
 import { NotImplementedView } from "./features/placeholders/NotImplementedView";
 import { OverviewDashboard } from "./features/system/OverviewDashboard";
 import { SettingsSystemView } from "./features/system/SettingsSystemView";
@@ -10,6 +11,9 @@ function ActiveRouteView() {
 
   if (currentRoute.id === "overview") {
     return <OverviewDashboard />;
+  }
+  if (currentRoute.id === "ask") {
+    return <AskAtlasView />;
   }
   if (currentRoute.id === "settings") {
     return <SettingsSystemView />;

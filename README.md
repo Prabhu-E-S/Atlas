@@ -4,7 +4,8 @@
 
 ## Current Status
 - **Phase 01 (Development environment and repository foundation):** Completed on branch `dev-prabhu`.
-- **Phase 02 (Application shell: frontend and backend):** Implemented — versioned `/api/v1/system/status` route, standardized error envelope, single typed frontend API client (`frontend/src/services/api.ts`), and responsive 9-route dark-mode dashboard shell with live status, loading/error/retry states, and honest unimplemented views.
+- **Phase 02 (Application shell: frontend and backend):** Implemented (uncommitted on `dev-prabhu`).
+- **Phase 03 (Local AI inference):** Implemented (uncommitted on `dev-prabhu`) — provider-neutral `ModelService` backed by local Ollama (`http://127.0.0.1:11434`, `qwen3:4b-instruct`), `/api/v1/chat` SSE streaming & `/api/v1/chat/capabilities`, single-request concurrency limit, cancellation/timeouts, and `Ask ATLAS` streaming UI.
 
 ## Prerequisites (Windows)
 - Python 3.12 (`py -3.12`)

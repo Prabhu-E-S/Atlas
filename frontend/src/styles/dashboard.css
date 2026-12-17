@@ -348,6 +348,157 @@ button {
   border-color: var(--border-strong);
 }
 
+.atlas-btn-warm {
+  background-color: var(--accent-warm);
+  color: var(--bg-light);
+}
+
+.atlas-btn-warm:hover {
+  background-color: #e06a20;
+}
+
+.atlas-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Ask ATLAS Chat Workspace */
+.atlas-chat-shell {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 520px;
+}
+
+.atlas-chat-transcript {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: 54dvh;
+  padding-right: 4px;
+}
+
+.atlas-chat-empty {
+  margin: auto;
+  max-width: 520px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 28px 12px;
+}
+
+.atlas-chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.atlas-chat-chip {
+  background-color: var(--bg-inset);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out);
+}
+
+.atlas-chat-chip:hover {
+  border-color: var(--accent-green-primary);
+}
+
+.atlas-chat-chip:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 2px;
+}
+
+.atlas-chat-composer:focus-within {
+  border-color: var(--accent-green-primary);
+}
+
+.atlas-chat-msg {
+  border-radius: 14px;
+  padding: 12px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 82%;
+}
+
+.atlas-chat-msg.user {
+  align-self: flex-end;
+  background-color: var(--bg-elevated);
+}
+
+.atlas-chat-msg.assistant {
+  align-self: flex-start;
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
+
+.atlas-chat-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.atlas-chat-msg-body {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.atlas-chat-composer {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.atlas-chat-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 44px;
+  max-height: 160px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  outline: none;
+}
+
+.atlas-chat-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.atlas-chat-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .atlas-icon-btn {
   width: 38px;
   height: 38px;

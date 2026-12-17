@@ -62,6 +62,50 @@ class ServiceUnavailableError(AtlasAPIError):
         )
 
 
+class ModelUnavailableError(AtlasAPIError):
+    """Raised when the local model runtime or configured model is unavailable."""
+
+    def __init__(
+        self,
+        message: str = "Local model service is unavailable.",
+        *,
+        code: str = "model_unavailable",
+    ) -> None:
+        super().__init__(
+            code=code,
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class ModelBusyError(AtlasAPIError):
+    """Raised when the single-concurrency local generation slot is already in use."""
+
+    def __init__(
+        self,
+        message: str = (
+            "Local model is busy with another request. "
+            "Please wait or stop the active generation."
+        ),
+    ) -> None:
+        super().__init__(
+            code="model_busy",
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+
+class ModelTimeoutError(AtlasAPIError):
+    """Raised when local model inference exceeds the configured timeout."""
+
+    def __init__(self, message: str = "Local model inference timed out.") -> None:
+        super().__init__(
+            code="model_timeout",
+            message=message,
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+        )
+
+
 def resolve_request_id(request: Request) -> str:
     """Get or generate a safe correlation request ID for the current request."""
     existing = getattr(request.state, "request_id", None)
