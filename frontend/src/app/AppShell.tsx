@@ -256,7 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main>{children}</main>
+        <main className="atlas-main-panel">{children}</main>
       </div>
     </div>
   );
