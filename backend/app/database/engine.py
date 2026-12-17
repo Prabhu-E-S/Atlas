@@ -139,6 +139,11 @@ class DatabaseManager:
                 conn.execute(text("SELECT 1"))
                 inspector = inspect(conn)
                 tables = set(inspector.get_table_names())
+                agent_run_cols = (
+                    {col["name"] for col in inspector.get_columns("agent_runs")}
+                    if "agent_runs" in tables
+                    else set()
+                )
         except SQLAlchemyError:
             return DatabaseHealthStatus(
                 status="unavailable",
@@ -147,6 +152,7 @@ class DatabaseManager:
                 documents_schema_ready=False,
                 harness_schema_ready=False,
                 workflows_schema_ready=False,
+                agents_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -173,6 +179,9 @@ class DatabaseManager:
             "audit_events",
         } <= tables
         has_workflows_schema = {"agent_runs"} <= tables
+        has_agents_schema = has_workflows_schema and (
+            {"delegated_agents", "agent_outputs", "disagreements"} <= agent_run_cols
+        )
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -182,6 +191,7 @@ class DatabaseManager:
                 documents_schema_ready=False,
                 harness_schema_ready=False,
                 workflows_schema_ready=False,
+                agents_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
@@ -193,8 +203,19 @@ class DatabaseManager:
             and has_documents_schema
             and has_harness_schema
             and has_workflows_schema
+            and has_agents_schema
         ):
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif (
+            has_context_schema
+            and has_documents_schema
+            and has_harness_schema
+            and has_workflows_schema
+        ):
+            detail = (
+                "PostgreSQL connected (workflows ready; "
+                "run alembic upgrade head for specialized agents)."
+            )
         elif has_context_schema and has_documents_schema and has_harness_schema:
             detail = (
                 "PostgreSQL connected (harness ready; run alembic upgrade head for workflows)."
@@ -215,6 +236,7 @@ class DatabaseManager:
             documents_schema_ready=has_documents_schema,
             harness_schema_ready=has_harness_schema,
             workflows_schema_ready=has_workflows_schema,
+            agents_schema_ready=has_agents_schema,
             detail=detail,
         )
 

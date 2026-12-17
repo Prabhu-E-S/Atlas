@@ -1,4 +1,4 @@
-"""LangGraph StateGraph builder wiring ATLAS nodes, routing edges, and checkpoints."""
+"""LangGraph StateGraph builder wiring ATLAS nodes, supervisor delegation, and checkpoints."""
 
 from __future__ import annotations
 
@@ -27,12 +27,23 @@ from app.workflows.nodes.intake import (
     plan_node,
 )
 from app.workflows.state import AgentWorkflowState
+from app.workflows.supervisor import (
+    aggregate_results_node,
+    route_after_supervisor_step,
+    supervisor_step_node,
+)
 
 
 def route_after_plan(
     state: AgentWorkflowState,
     deps: WorkflowDependencies,
-) -> Literal["run_read_tool", "prepare_approval", "compose_response", "handle_failure"]:
+) -> Literal[
+    "run_read_tool",
+    "prepare_approval",
+    "supervisor_step",
+    "compose_response",
+    "handle_failure",
+]:
     """Determine workflow edge without bypassing harness security boundaries."""
     if state.get("error_code") or int(state.get("step_count", 0)) >= int(
         state.get("max_steps", deps.settings.workflow_max_steps)
@@ -40,17 +51,17 @@ def route_after_plan(
         return "handle_failure"
 
     tool_name = state.get("requested_tool_name")
-    if not tool_name:
-        return "compose_response"
+    if tool_name:
+        tool = deps.tool_registry.get(tool_name)
+        if tool is None or tool.permission_class == "read_only":
+            return "run_read_tool"
+        return "prepare_approval"
 
-    tool = deps.tool_registry.get(tool_name)
-    if tool is None:
-        return "run_read_tool"
+    delegated = list(state.get("delegated_agents") or [])
+    if delegated:
+        return "supervisor_step"
 
-    if tool.permission_class == "read_only":
-        return "run_read_tool"
-
-    return "prepare_approval"
+    return "compose_response"
 
 
 def route_after_prepare_approval(
@@ -76,7 +87,7 @@ def build_atlas_workflow_graph(
     deps: WorkflowDependencies,
     checkpointer: BaseCheckpointSaver[object],
 ) -> CompiledStateGraph[AgentWorkflowState, None, AgentWorkflowState, AgentWorkflowState]:
-    """Build and compile the Phase 08 ATLAS StateGraph backed by checkpointer."""
+    """Build and compile the ATLAS StateGraph with sequential supervisor delegation."""
     builder: StateGraph[AgentWorkflowState] = StateGraph(AgentWorkflowState)
 
     async def load_conversation(state: AgentWorkflowState):
@@ -90,6 +101,12 @@ def build_atlas_workflow_graph(
 
     async def plan(state: AgentWorkflowState):
         return await plan_node(state, deps)
+
+    async def supervisor_step(state: AgentWorkflowState):
+        return await supervisor_step_node(state, deps)
+
+    async def aggregate_results(state: AgentWorkflowState):
+        return await aggregate_results_node(state, deps)
 
     async def run_read_tool(state: AgentWorkflowState):
         return await run_read_tool_node(state, deps)
@@ -116,6 +133,8 @@ def build_atlas_workflow_graph(
     builder.add_node("classify_request", classify_request)
     builder.add_node("load_context", load_context)
     builder.add_node("plan", plan)
+    builder.add_node("supervisor_step", supervisor_step)
+    builder.add_node("aggregate_results", aggregate_results)
     builder.add_node("run_read_tool", run_read_tool)
     builder.add_node("prepare_approval", prepare_approval)
     builder.add_node("wait_for_approval", wait_for_approval)
@@ -135,10 +154,22 @@ def build_atlas_workflow_graph(
         {
             "run_read_tool": "run_read_tool",
             "prepare_approval": "prepare_approval",
+            "supervisor_step": "supervisor_step",
             "compose_response": "compose_response",
             "handle_failure": "handle_failure",
         },
     )
+
+    builder.add_conditional_edges(
+        "supervisor_step",
+        lambda st: route_after_supervisor_step(st, deps),
+        {
+            "supervisor_step": "supervisor_step",
+            "aggregate_results": "aggregate_results",
+            "handle_failure": "handle_failure",
+        },
+    )
+    builder.add_edge("aggregate_results", "compose_response")
 
     builder.add_edge("run_read_tool", "compose_response")
     builder.add_conditional_edges(

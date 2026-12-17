@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-08"
+    app_phase: str = "phase-09"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
@@ -49,10 +49,13 @@ class Settings(BaseSettings):
     harness_max_calls_per_run: int = Field(default=8, ge=1, le=50)
     harness_max_run_runtime_seconds: float = Field(default=30.0, ge=1.0, le=300.0)
 
-    # LangGraph workflow orchestration settings (Phase 08)
+    # LangGraph workflow & specialized agent limits (Phases 08-09)
     workflow_max_steps: int = Field(default=12, ge=3, le=40)
     workflow_recursion_limit: int = Field(default=25, ge=5, le=100)
-    workflow_timeout_seconds: float = Field(default=90.0, ge=5.0, le=300.0)
+    workflow_timeout_seconds: float = Field(default=240.0, ge=5.0, le=600.0)
+    workflow_max_delegated_agents: int = Field(default=3, ge=1, le=6)
+    workflow_max_delegation_depth: int = Field(default=1, ge=1, le=3)
+    workflow_max_context_chars: int = Field(default=12000, ge=2000, le=32000)
 
 
 @lru_cache

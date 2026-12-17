@@ -53,6 +53,7 @@ async def start_workflow_run(
                 request_id=req_id,
                 user_request=payload.user_request,
                 conversation_id=payload.conversation_id,
+                delegated_agents=payload.delegated_agents,
             ),
             media_type="text/event-stream",
             headers={
@@ -66,6 +67,7 @@ async def start_workflow_run(
         request_id=req_id,
         user_request=payload.user_request,
         conversation_id=payload.conversation_id,
+        delegated_agents=payload.delegated_agents,
     )
 
 

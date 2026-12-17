@@ -164,7 +164,7 @@ export function ActivityView() {
           <div>
             <h2 className="atlas-card-title">Run Stateful Workflow</h2>
             <p className="atlas-card-subtitle">
-              Classifies intent, loads bounded context, routes through ATLAS harness, and checkpoints progress
+              Supervisor delegates sequentially across Project, Research, Planning, and Communication agents inside the harness
             </p>
           </div>
         </div>
@@ -172,7 +172,7 @@ export function ActivityView() {
           <input
             type="text"
             aria-label="Workflow prompt"
-            placeholder="e.g. Check workspace overview counts or echo diagnostics..."
+            placeholder="e.g. Review project blockers, prioritize deadlines, or inspect research docs..."
             value={prompt}
             disabled={running}
             onChange={(e) => setPrompt(e.target.value)}
@@ -327,6 +327,72 @@ export function ActivityView() {
                     <strong style={{ fontSize: "0.84rem" }}>Output</strong>
                     <p className="atlas-chunk-content">{selectedRun.final_response}</p>
                   </div>
+                )}
+
+                {selectedRun.disagreements && selectedRun.disagreements.length > 0 && (
+                  <section
+                    className="atlas-synthesis-box"
+                    aria-label="Unresolved disagreements"
+                    style={{ borderColor: "var(--accent-warm)" }}
+                  >
+                    <div className="atlas-light-header">
+                      <strong>Unresolved Disagreements</strong>
+                      <span className="atlas-tag warm">
+                        {selectedRun.disagreements.length} unresolved
+                      </span>
+                    </div>
+                    {selectedRun.disagreements.map((dis, i) => (
+                      <div key={`${dis.topic}-${i}`} className="atlas-evidence-item">
+                        <strong style={{ fontSize: "0.84rem" }}>{dis.topic}</strong>
+                        <p className="atlas-empty-desc">{dis.summary}</p>
+                        {dis.positions.map((pos, j) => (
+                          <div key={`${pos.agent_name}-${j}`} className="atlas-empty-desc">
+                            <strong>{pos.agent_name}:</strong> {pos.claim}
+                            {pos.evidence_refs && pos.evidence_refs.length > 0 && (
+                              <span> [{pos.evidence_refs.join(", ")}]</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                {selectedRun.agent_outputs && selectedRun.agent_outputs.length > 0 && (
+                  <section className="atlas-briefing-list" aria-label="Specialized agent findings">
+                    <h3 className="atlas-card-title" style={{ fontSize: "0.92rem" }}>
+                      Specialized Agents ({selectedRun.agent_outputs.length})
+                    </h3>
+                    {selectedRun.agent_outputs.map((agent, idx) => (
+                      <div key={`${agent.agent_name}-${idx}`} className="atlas-evidence-item">
+                        <div className="atlas-card-header" style={{ marginBottom: 6 }}>
+                          <strong style={{ fontSize: "0.86rem" }}>{agent.agent_name}</strong>
+                          <span className="atlas-tag green">
+                            {agent.tools_used.join(", ") || "context_only"}
+                          </span>
+                        </div>
+                        <p className="atlas-empty-desc" style={{ marginBottom: 6 }}>
+                          {agent.summary}
+                        </p>
+                        {agent.findings.map((f, fIdx) => (
+                          <div key={`${fIdx}-${f.claim}`} className="atlas-empty-desc">
+                            <span className={`atlas-tag ${f.basis === "evidence" ? "green" : ""}`}>
+                              {f.basis}
+                            </span>{" "}
+                            {f.claim}
+                            {f.evidence_refs.length > 0 && (
+                              <span> ({f.evidence_refs.join(", ")})</span>
+                            )}
+                          </div>
+                        ))}
+                        {agent.uncertainties.map((u, uIdx) => (
+                          <div key={`unc-${uIdx}`} className="atlas-empty-desc">
+                            Uncertainty: {u}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </section>
                 )}
 
                 {selectedRun.plan_summary.length > 0 && (

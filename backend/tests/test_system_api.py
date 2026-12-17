@@ -60,6 +60,7 @@ class _ReadyDBManager(DatabaseManager):
             documents_schema_ready=True,
             harness_schema_ready=True,
             workflows_schema_ready=True,
+            agents_schema_ready=True,
             detail="Local PostgreSQL is connected and schemas are ready.",
         )
 
@@ -80,7 +81,7 @@ def test_system_status_contract_and_no_secret_leakage() -> None:
     assert data["request_id"] == "req_test_12345"
     assert data["app_name"] == "ATLAS"
     assert data["version"] == "0.1.0"
-    assert data["phase"] == "phase-08"
+    assert data["phase"] == "phase-09"
     assert data["services"]["backend_api"]["status"] == "reachable"
     assert data["services"]["ollama"]["status"] == "reachable"
     assert data["services"]["database"]["status"] == "reachable"
@@ -91,6 +92,7 @@ def test_system_status_contract_and_no_secret_leakage() -> None:
     assert data["capabilities"]["documents_rag"]["available"] is True
     assert data["capabilities"]["agent_harness"]["available"] is True
     assert data["capabilities"]["workflows"]["available"] is True
+    assert data["capabilities"]["specialized_agents"]["available"] is True
 
     raw = response.text
     for forbidden in ("super_secret_pw", "atlas_user", "SensitiveLocalUserPath", "database_url"):

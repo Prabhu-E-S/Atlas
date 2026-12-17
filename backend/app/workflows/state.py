@@ -8,11 +8,19 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-WorkflowIntent = Literal["chat", "workspace_read", "document_qa", "action_request"]
+WorkflowIntent = Literal[
+    "chat",
+    "workspace_read",
+    "document_qa",
+    "action_request",
+    "multi_agent_synthesis",
+]
 WorkflowRunStatus = Literal["running", "paused_approval", "completed", "failed", "rejected"]
 WorkflowEventType = Literal[
     "workflow_started",
     "node_transition",
+    "agent_started",
+    "agent_completed",
     "assistant_token",
     "tool_started",
     "tool_completed",
@@ -33,11 +41,17 @@ class AgentWorkflowState(TypedDict, total=False):
     user_request: str
     intent: WorkflowIntent
     selected_agent: str
+    delegated_agents: list[str]
+    delegated_agent_index: int
+    delegation_depth: int
     context_summary: dict[str, Any]
     plan: list[str]
     requested_tool_name: str | None
     requested_tool_args: dict[str, Any]
     tool_calls_completed: list[dict[str, Any]]
+    agent_outputs: list[dict[str, Any]]
+    disagreements: list[dict[str, Any]]
+    evidence_refs: list[str]
     pending_approval_id: str | None
     approval_decision: Literal["approved", "rejected"] | None
     approval_note: str | None
@@ -45,6 +59,7 @@ class AgentWorkflowState(TypedDict, total=False):
     final_response: str
     step_count: int
     max_steps: int
+    workflow_started_monotonic: float
     error_code: str | None
     status: WorkflowRunStatus
     events_log: list[dict[str, Any]]
@@ -57,6 +72,7 @@ class StructuredRouteDecision(BaseModel):
 
     intent: WorkflowIntent = "chat"
     selected_agent: str = "assistant"
+    delegated_agents: list[str] = Field(default_factory=list, max_length=4)
     plan_steps: list[str] = Field(default_factory=list, max_length=6)
     tool_name: str | None = None
     tool_arguments: dict[str, Any] = Field(default_factory=dict)
@@ -69,6 +85,7 @@ class WorkflowStartRequest(BaseModel):
 
     user_request: str = Field(min_length=1, max_length=4000)
     conversation_id: UUID | None = None
+    delegated_agents: list[str] | None = Field(default=None, max_length=4)
     stream: bool = False
 
 
@@ -95,6 +112,9 @@ class AgentRunRecord(BaseModel):
     status: WorkflowRunStatus
     pending_approval_id: UUID | None = None
     plan_summary: list[str] = Field(default_factory=list)
+    delegated_agents: list[str] = Field(default_factory=list)
+    agent_outputs: list[dict[str, Any]] = Field(default_factory=list)
+    disagreements: list[dict[str, Any]] = Field(default_factory=list)
     workflow_events: list[dict[str, Any]] = Field(default_factory=list)
     final_response: str | None = None
     error_code: str | None = None
@@ -105,7 +125,7 @@ class AgentRunRecord(BaseModel):
 
 
 class AgentRunListResponse(BaseModel):
-    """Paginated list of persisted LangGraph workflow runs."""
+    """Paginated list of workflow runs."""
 
     items: list[AgentRunRecord]
     total: int

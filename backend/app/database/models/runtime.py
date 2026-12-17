@@ -172,6 +172,9 @@ class AgentRun(Base):
         nullable=True,
     )
     plan_summary: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    delegated_agents: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    agent_outputs: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    disagreements: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     workflow_events: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     final_response: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)

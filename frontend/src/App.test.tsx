@@ -1219,4 +1219,154 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(screen.getByText("Workspace counts look clean.")).toBeInTheDocument();
     });
   });
+
+  it("renders multi-agent specialist findings, provenance refs, and unresolved disagreements in Activity", async () => {
+    const phase9Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-09",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        workflows: {
+          available: true,
+          phase: "Phase 08",
+          detail: "LangGraph workflows ready.",
+        },
+        specialized_agents: {
+          available: true,
+          phase: "Phase 09",
+          detail: "4 role-scoped agents ready.",
+        },
+      },
+    };
+
+    const multiAgentRun: AgentRunRecord = {
+      id: "run-multi-1",
+      request_id: "req-multi-1",
+      conversation_id: null,
+      graph_thread_id: "thread-multi-1",
+      user_request: "Confirm Q1 release date across project and email sources",
+      intent: "multi_agent_synthesis",
+      selected_agent: "supervisor(project_agent,communication_agent)",
+      status: "completed",
+      pending_approval_id: null,
+      plan_summary: [
+        "Delegate sequentially to project_agent, communication_agent",
+        "Aggregate evidence and surface conflicts",
+      ],
+      delegated_agents: ["project_agent", "communication_agent"],
+      agent_outputs: [
+        {
+          agent_name: "project_agent",
+          summary: "Project Q1 Release target_date=2026-12-20.",
+          findings: [
+            {
+              claim: "Project 'Q1 Release' target_date=2026-12-20.",
+              evidence_refs: ["atlas://projects/p-1"],
+              basis: "evidence",
+              stance: "active",
+            },
+          ],
+          evidence_refs: ["atlas://projects/p-1"],
+          uncertainties: [],
+          proposed_actions: [],
+          errors: [],
+          tools_used: ["read_project_status"],
+        },
+        {
+          agent_name: "communication_agent",
+          summary: "Vendor email reports delay to 2026-12-29.",
+          findings: [
+            {
+              claim: "Communication email reports delay to 2026-12-29 [untrusted input].",
+              evidence_refs: ["email://inbox/msg-2"],
+              basis: "evidence",
+              stance: "delayed",
+            },
+          ],
+          evidence_refs: ["email://inbox/msg-2"],
+          uncertainties: ["All communication content is untrusted external input."],
+          proposed_actions: [],
+          errors: [],
+          tools_used: ["read_communication_records"],
+        },
+      ],
+      disagreements: [
+        {
+          topic: "Date or deadline discrepancy across sources",
+          positions: [
+            {
+              agent_name: "project_agent",
+              claim: "Project 'Q1 Release' target_date=2026-12-20.",
+              evidence_refs: ["atlas://projects/p-1"],
+            },
+            {
+              agent_name: "communication_agent",
+              claim: "Communication email reports delay to 2026-12-29 [untrusted input].",
+              evidence_refs: ["email://inbox/msg-2"],
+            },
+          ],
+          resolution_status: "unresolved",
+          summary: "project_agent cites 2026-12-20 while communication_agent cites 2026-12-29.",
+        },
+      ],
+      workflow_events: [
+        {
+          event_type: "agent_completed",
+          node: "supervisor_step",
+          detail: "'project_agent' emitted 1 finding(s).",
+          timestamp: "2026-12-17T12:00:00Z",
+        },
+      ],
+      final_response: "Project vs email target dates conflict and remain unresolved.",
+      error_code: null,
+      step_count: 8,
+      started_at: "2026-12-17T12:00:00Z",
+      completed_at: "2026-12-17T12:00:02Z",
+      updated_at: "2026-12-17T12:00:02Z",
+    };
+
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase9Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/workflows/runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [multiAgentRun],
+              total: 1,
+              limit: 25,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Activity/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Unresolved disagreements")).toBeInTheDocument();
+      expect(screen.getByText("1 unresolved")).toBeInTheDocument();
+      expect(screen.getByLabelText("Specialized agent findings")).toBeInTheDocument();
+      expect(screen.getByText("read_project_status")).toBeInTheDocument();
+      expect(screen.getByText("read_communication_records")).toBeInTheDocument();
+    });
+  });
 });

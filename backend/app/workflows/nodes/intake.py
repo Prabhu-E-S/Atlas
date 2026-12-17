@@ -23,7 +23,7 @@ def _append_event(
     node: str,
     detail: str,
 ) -> list[dict[str, Any]]:
-    logs = list(state.get("events_log") or [])[-30:]
+    logs = list(state.get("events_log") or [])[-35:]
     logs.append(
         {
             "event_type": event_type,
@@ -39,7 +39,10 @@ def _deterministic_classify(
     *,
     user_request: str,
     registered_names: set[str],
+    deps: WorkflowDependencies,
 ) -> StructuredRouteDecision:
+    from app.workflows.supervisor import plan_delegated_agents
+
     low = user_request.lower()
 
     if "echo" in low and "harness_echo_test" in registered_names:
@@ -63,21 +66,41 @@ def _deterministic_classify(
             tool_arguments={"include_documents": True},
         )
 
-    if any(kw in low for kw in ("document", "pdf", "docx", "uploaded", "cite", "research")):
-        return StructuredRouteDecision(
-            intent="document_qa",
-            selected_agent="research",
-            plan_steps=[
-                "Load structured context and matching document passages",
-                "Compose response",
-            ],
-        )
-
     if any(kw in low for kw in ("send email", "external", "delete ", "write note")):
         return StructuredRouteDecision(
             intent="action_request",
             selected_agent="action_runner",
             plan_steps=["Identify requested action", "Route through approval policy"],
+        )
+
+    delegated = plan_delegated_agents(
+        user_request=user_request,
+        candidate_agents=None,
+        requested_tool_name=None,
+        agent_registry=deps.agent_registry,
+        max_agents=deps.settings.workflow_max_delegated_agents,
+    )
+    if delegated:
+        if len(delegated) > 1:
+            return StructuredRouteDecision(
+                intent="multi_agent_synthesis",
+                selected_agent=f"supervisor({','.join(delegated)})"[:64],
+                delegated_agents=delegated,
+                plan_steps=[
+                    f"Delegate sequentially to {', '.join(delegated)}",
+                    "Aggregate evidence and surface disagreements",
+                ],
+            )
+        solo = delegated[0]
+        intent: WorkflowIntent = "document_qa" if solo == "research_agent" else "workspace_read"
+        return StructuredRouteDecision(
+            intent=intent,
+            selected_agent=solo,
+            delegated_agents=[solo],
+            plan_steps=[
+                f"Run specialized role '{solo}' through ATLAS harness",
+                "Compose evidence-cited response",
+            ],
         )
 
     return StructuredRouteDecision(
@@ -126,48 +149,59 @@ async def classify_request_node(
     state: AgentWorkflowState, deps: WorkflowDependencies
 ) -> dict[str, Any]:
     """Use validated structured model classification with deterministic safe fallback."""
+    from app.workflows.supervisor import plan_delegated_agents
+
     steps = int(state.get("step_count", 0)) + 1
     user_req = state.get("user_request", "")
     registered_tools = deps.tool_registry.list_public()
     registered_names = {t.name for t in registered_tools}
+    preset_delegates = list(state.get("delegated_agents") or [])
 
     decision: StructuredRouteDecision | None = None
-    tool_desc = ", ".join(f"{t.name} ({t.permission_class})" for t in registered_tools) or "none"
-    classifier_prompt = (
-        "Classify the user request into a compact JSON object with keys: "
-        '"intent" ("chat" | "workspace_read" | "document_qa" | "action_request"), '
-        '"selected_agent" ("assistant" | "workspace_reader" | "research" | "action_runner"), '
-        '"plan_steps" (up to 4 short strings), '
-        '"tool_name" (one of [' + tool_desc + "] or null), "
-        '"tool_arguments" (JSON object). Return ONLY raw JSON.'
-    )
-
-    try:
-        model_resp = await deps.model_service.generate(
-            request_id=state["request_id"],
-            payload=ChatRequest(
-                content=user_req[:1200],
-                stream=False,
-                options={"max_tokens": 220, "temperature": 0.0},
-            ),
-            system_prompt_override=classifier_prompt,
+    if not preset_delegates:
+        tool_desc = ", ".join(
+            f"{t.name} ({t.permission_class})" for t in registered_tools
+        ) or "none"
+        agent_names = ", ".join(deps.agent_registry.names())
+        classifier_prompt = (
+            "Classify the user request into a compact JSON object with keys: "
+            '"intent" ("chat" | "workspace_read" | "document_qa" | '
+            '"action_request" | "multi_agent_synthesis"), '
+            '"selected_agent" ("assistant" | "workspace_reader" | "action_runner" | '
+            f"{agent_names}), "
+            f'"delegated_agents" (subset of [{agent_names}] up to '
+            f"{deps.settings.workflow_max_delegated_agents} items), "
+            '"plan_steps" (up to 4 short strings), '
+            '"tool_name" (one of [' + tool_desc + "] or null for specialist delegation), "
+            '"tool_arguments" (JSON object). Return ONLY raw JSON.'
         )
-        raw_text = model_resp.content.strip()
-        start = raw_text.find("{")
-        end = raw_text.rfind("}")
-        if start != -1 and end > start:
-            parsed_json = json.loads(raw_text[start : end + 1])
-            candidate = StructuredRouteDecision.model_validate(parsed_json)
-            if candidate.tool_name and candidate.tool_name not in registered_names:
-                candidate.tool_name = None
-            decision = candidate
-    except Exception:
-        decision = None
 
-    # Enforce deterministic keyword safeguards when model omits tools or is unavailable.
+        try:
+            model_resp = await deps.model_service.generate(
+                request_id=state["request_id"],
+                payload=ChatRequest(
+                    content=user_req[:1200],
+                    stream=False,
+                    options={"max_tokens": 240, "temperature": 0.0},
+                ),
+                system_prompt_override=classifier_prompt,
+            )
+            raw_text = model_resp.content.strip()
+            start = raw_text.find("{")
+            end = raw_text.rfind("}")
+            if start != -1 and end > start:
+                parsed_json = json.loads(raw_text[start : end + 1])
+                candidate = StructuredRouteDecision.model_validate(parsed_json)
+                if candidate.tool_name and candidate.tool_name not in registered_names:
+                    candidate.tool_name = None
+                decision = candidate
+        except Exception:
+            decision = None
+
     deterministic = _deterministic_classify(
         user_request=user_req,
         registered_names=registered_names,
+        deps=deps,
     )
     if decision is None:
         decision = deterministic
@@ -179,10 +213,47 @@ async def classify_request_node(
         if not decision.plan_steps:
             decision.plan_steps = deterministic.plan_steps
 
+    # Explicit request override (e.g. evaluation harness or API caller targeting specialists)
+    if preset_delegates:
+        valid_preset = [
+            name for name in preset_delegates if deps.agent_registry.get(name) is not None
+        ][: deps.settings.workflow_max_delegated_agents]
+        delegated_agents = valid_preset
+        decision.tool_name = None
+        decision.intent = "multi_agent_synthesis" if len(valid_preset) > 1 else "workspace_read"
+        decision.selected_agent = (
+            f"supervisor({','.join(valid_preset)})"[:64]
+            if len(valid_preset) > 1
+            else (valid_preset[0] if valid_preset else "assistant")
+        )
+        decision.plan_steps = [
+            f"Delegate sequentially to {', '.join(valid_preset)}",
+            "Aggregate evidence and surface conflicts",
+        ]
+    else:
+        delegated_agents = plan_delegated_agents(
+            user_request=user_req,
+            candidate_agents=decision.delegated_agents,
+            requested_tool_name=decision.tool_name,
+            agent_registry=deps.agent_registry,
+            max_agents=deps.settings.workflow_max_delegated_agents,
+        )
+        if delegated_agents and decision.tool_name is None:
+            decision.selected_agent = (
+                f"supervisor({','.join(delegated_agents)})"[:64]
+                if len(delegated_agents) > 1
+                else delegated_agents[0]
+            )
+            if len(delegated_agents) > 1:
+                decision.intent = "multi_agent_synthesis"
+
     intent_val: WorkflowIntent = decision.intent
     return {
         "intent": intent_val,
         "selected_agent": decision.selected_agent,
+        "delegated_agents": delegated_agents,
+        "delegated_agent_index": 0,
+        "delegation_depth": int(state.get("delegation_depth", 1)),
         "plan": decision.plan_steps or deterministic.plan_steps,
         "requested_tool_name": decision.tool_name,
         "requested_tool_args": decision.tool_arguments,
@@ -191,7 +262,11 @@ async def classify_request_node(
             state,
             event_type="node_transition",
             node="classify_request",
-            detail=f"Classified as '{intent_val}' (tool={decision.tool_name or 'none'}).",
+            detail=(
+                f"Classified as '{intent_val}' "
+                f"(tool={decision.tool_name or 'none'}, "
+                f"delegated={delegated_agents or ['none']})."
+            ),
         ),
     }
 
@@ -199,8 +274,9 @@ async def classify_request_node(
 async def load_context_node(
     state: AgentWorkflowState, deps: WorkflowDependencies
 ) -> dict[str, Any]:
-    """Load bounded structured context and optional document passage summaries."""
+    """Load bounded structured context for single-turn chat, keeping specialist scopes isolated."""
     steps = int(state.get("step_count", 0)) + 1
+    delegated = list(state.get("delegated_agents") or [])
     user_req = state.get("user_request", "")
     summary: dict[str, Any] = {
         "entities": [],
@@ -208,37 +284,41 @@ async def load_context_node(
         "document_matches": [],
     }
 
-    health = deps.db_manager.check_health()
-    if health.status == "reachable" and health.context_schema_ready:
-        try:
-            pkg = deps.context_service.build_context_for_query(query=user_req[:200], limit=5)
-            summary["entities"] = [
-                {
-                    "type": e.entity_type,
-                    "title": e.title,
-                    "status": e.status,
-                    "review_status": e.review_status,
-                }
-                for e in pkg.entities[:5]
-            ]
-            summary["warnings"] = [w.message for w in pkg.warnings[:4]]
-        except Exception:
-            pass
+    # Specialist agents assemble their own narrow role-scoped context in Phase 09.
+    if not delegated:
+        health = deps.db_manager.check_health()
+        if health.status == "reachable" and health.context_schema_ready:
+            try:
+                pkg = deps.context_service.build_context_for_query(
+                    query=user_req[:200], limit=5
+                )
+                summary["entities"] = [
+                    {
+                        "type": e.entity_type,
+                        "title": e.title,
+                        "status": e.status,
+                        "review_status": e.review_status,
+                    }
+                    for e in pkg.entities[:5]
+                ]
+                summary["warnings"] = [w.message for w in pkg.warnings[:4]]
+            except Exception:
+                pass
 
-    if state.get("intent") == "document_qa" and health.documents_schema_ready:
-        try:
-            docs = await deps.retrieval_service.search(query=user_req[:300], limit=3)
-            summary["document_matches"] = [
-                {
-                    "label": m.citation_label,
-                    "title": m.document_title,
-                    "location": m.source_location,
-                    "excerpt": m.excerpt[:260],
-                }
-                for m in docs.matches[:3]
-            ]
-        except Exception:
-            pass
+        if state.get("intent") == "document_qa" and health.documents_schema_ready:
+            try:
+                docs = await deps.retrieval_service.search(query=user_req[:300], limit=3)
+                summary["document_matches"] = [
+                    {
+                        "label": m.citation_label,
+                        "title": m.document_title,
+                        "location": m.source_location,
+                        "excerpt": m.excerpt[:260],
+                    }
+                    for m in docs.matches[:3]
+                ]
+            except Exception:
+                pass
 
     return {
         "context_summary": summary,
@@ -248,8 +328,12 @@ async def load_context_node(
             event_type="node_transition",
             node="load_context",
             detail=(
-                f"Context loaded ({len(summary['entities'])} entities, "
-                f"{len(summary['document_matches'])} doc matches)."
+                "Delegated narrow context loading to specialized agent roles."
+                if delegated
+                else (
+                    f"Context loaded ({len(summary['entities'])} entities, "
+                    f"{len(summary['document_matches'])} doc matches)."
+                )
             ),
         ),
     }
@@ -276,6 +360,7 @@ async def plan_node(
 
     plan_steps = list(state.get("plan") or ["Prepare response"])
     tool_name = state.get("requested_tool_name")
+    delegated = list(state.get("delegated_agents") or [])
     return {
         "plan": plan_steps[:6],
         "step_count": steps,
@@ -283,6 +368,9 @@ async def plan_node(
             state,
             event_type="node_transition",
             node="plan",
-            detail=f"Plan ready with {len(plan_steps)} step(s) (tool={tool_name or 'none'}).",
+            detail=(
+                f"Plan ready with {len(plan_steps)} step(s) "
+                f"(tool={tool_name or 'none'}, agents={delegated or ['none']})."
+            ),
         ),
     }

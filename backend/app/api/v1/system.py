@@ -150,6 +150,16 @@ async def get_system_status(
                 else db_health.detail
             ),
         ),
+        "specialized_agents": CapabilityState(
+            available=(db_health.status == "reachable" and db_health.agents_schema_ready),
+            phase="Phase 09",
+            detail=(
+                "Sequential supervisor and 4 role-scoped agents "
+                "(Project, Research, Planning, Communication) ready."
+                if (db_health.status == "reachable" and db_health.agents_schema_ready)
+                else db_health.detail
+            ),
+        ),
         "integrations": CapabilityState(
             available=False,
             phase="Phases 10-11",

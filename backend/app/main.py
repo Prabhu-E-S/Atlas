@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.agents import build_default_agent_registry
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers, resolve_request_id
@@ -111,7 +112,10 @@ def create_app(
         embedding_service=resolved_embedding,
         retrieval_service=retrieval,
     )
-    resolved_registry = tool_registry or build_default_tool_registry(managed_db)
+    resolved_registry = tool_registry or build_default_tool_registry(
+        managed_db,
+        retrieval_service=retrieval,
+    )
     resolved_registry.freeze()
     approval_service = ApprovalService(managed_db)
     tool_executor = ToolExecutionService(
@@ -133,6 +137,7 @@ def create_app(
         retrieval_service=retrieval,
         tool_registry=resolved_registry,
         tool_executor=tool_executor,
+        agent_registry=build_default_agent_registry(),
     )
     application.state.agent_workflow_service = AgentWorkflowService(
         deps=workflow_deps,

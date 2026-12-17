@@ -137,7 +137,14 @@ def test_registry_freezes_and_rejects_unknown_tools_or_invalid_args(tmp_path: Pa
         # Default startup registry contains only harmless read-only tools (no shell/fs/proxy)
         tools_res = client.get("/api/v1/approvals/tools").json()
         names = [t["name"] for t in tools_res["tools"]]
-        assert set(names) == {"harness_echo_test", "get_workspace_overview"}
+        assert set(names) == {
+            "harness_echo_test",
+            "get_workspace_overview",
+            "read_project_status",
+            "search_research_documents",
+            "query_planning_schedule",
+            "read_communication_records",
+        }
         assert tools_res["external_mutations_enabled"] is False
 
         # Unknown tool is denied and audited
@@ -439,7 +446,7 @@ def test_default_workspace_overview_tool_runs_against_db(tmp_path: Path) -> None
     try:
         db_mgr = app.state.db_manager
         reg = build_default_tool_registry(db_mgr)
-        assert reg.count() == 2
+        assert reg.count() == 6
 
         client.post("/api/v1/projects", json={"name": "Harness Project"})
         res = client.post(

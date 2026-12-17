@@ -17,14 +17,53 @@ from app.workflows.nodes.intake import _append_event
 from app.workflows.state import AgentWorkflowState
 
 
+def _deterministic_multi_agent_summary(
+    *,
+    agent_outputs: list[dict[str, Any]],
+    disagreements: list[dict[str, Any]],
+    evidence_refs: list[str],
+) -> str:
+    """Compose factual multi-agent answer preserving evidence refs and unresolved conflicts."""
+    lines: list[str] = []
+    for out in agent_outputs:
+        agent_name = out.get("agent_name", "agent")
+        lines.append(f"[{agent_name}] {out.get('summary', '')}")
+        for f in (out.get("findings") or [])[:4]:
+            refs = f.get("evidence_refs") or []
+            ref_str = f" [refs: {', '.join(refs)}]" if refs else f" [{f.get('basis', 'inference')}]"
+            lines.append(f"- {f.get('claim')}{ref_str}")
+        for u in (out.get("uncertainties") or [])[:2]:
+            lines.append(f"  Uncertainty: {u}")
+
+    if disagreements:
+        lines.append("")
+        lines.append("UNRESOLVED DISAGREEMENTS (not averaged):")
+        for d in disagreements:
+            lines.append(f"- {d.get('topic')}: {d.get('summary')}")
+            for pos in d.get("positions") or []:
+                refs = ", ".join(pos.get("evidence_refs") or []) or "no refs"
+                lines.append(
+                    f"  * {pos.get('agent_name')}: {pos.get('claim')} [evidence: {refs}]"
+                )
+
+    if evidence_refs:
+        lines.append("")
+        lines.append(f"Cited evidence refs: {', '.join(evidence_refs[:12])}")
+
+    return "\n".join(lines).strip()
+
+
 async def compose_response_node(
     state: AgentWorkflowState, deps: WorkflowDependencies
 ) -> dict[str, Any]:
-    """Compose final bounded response using context and harness tool results."""
+    """Compose final bounded response using agent results, conflicts, and tools."""
     steps = int(state.get("step_count", 0)) + 1
     user_req = state.get("user_request", "")
     tool_results = list(state.get("tool_calls_completed") or [])
     context_summary = dict(state.get("context_summary") or {})
+    agent_outputs = list(state.get("agent_outputs") or [])
+    disagreements = list(state.get("disagreements") or [])
+    evidence_refs = list(state.get("evidence_refs") or [])
     approval_decision = state.get("approval_decision")
 
     if approval_decision == "rejected":
@@ -47,25 +86,60 @@ async def compose_response_node(
         }
 
     payload_json = json.dumps(
-        {"context": context_summary, "tools": tool_results},
+        {
+            "context": context_summary,
+            "tools": tool_results,
+            "agent_outputs": agent_outputs,
+            "disagreements": disagreements,
+            "evidence_refs": evidence_refs,
+        },
         default=str,
+    )
+    conflict_rule = (
+        "CRITICAL: One or more UNRESOLVED DISAGREEMENTS exist in the payload. "
+        "Present BOTH positions with their exact evidence references and keep them unresolved; "
+        "NEVER average away or pick one unsupported winner.\n"
+        if disagreements
+        else ""
     )
     system_ctx = (
         "You are ATLAS composing a final workflow response. "
-        "Summarize cleanly using ONLY the supplied tool_results and context_summary JSON. "
+        "Summarize cleanly using ONLY the supplied workflow_results JSON. "
+        "Cite exact evidence references from findings and distinguish facts from inferences. "
+        f"{conflict_rule}"
         "Never invent tool outputs or actions.\n"
-        f"<workflow_results>\n{payload_json}\n</workflow_results>"
+        f"<workflow_results>\n{payload_json[:10000]}\n</workflow_results>"
     )
 
     try:
         model_resp = await deps.model_service.generate(
             request_id=state["request_id"],
-            payload=ChatRequest(content=user_req[:1500], stream=False),
+            payload=ChatRequest(
+                content=user_req[:1500],
+                stream=False,
+                options={"max_tokens": 260, "temperature": 0.1},
+            ),
             system_prompt_override=system_ctx,
         )
         final_text = model_resp.content.strip()
+        # Keep unresolved conflicts visible even if a small local model omits details.
+        if (
+            disagreements
+            and "disagreement" not in final_text.lower()
+            and "conflict" not in final_text.lower()
+        ):
+            conflict_lines = [f"- {d.get('summary')}" for d in disagreements]
+            final_text = (
+                f"{final_text}\n\nUnresolved Disagreements:\n" + "\n".join(conflict_lines)
+            )
     except AtlasAPIError:
-        if tool_results:
+        if agent_outputs:
+            final_text = _deterministic_multi_agent_summary(
+                agent_outputs=agent_outputs,
+                disagreements=disagreements,
+                evidence_refs=evidence_refs,
+            )
+        elif tool_results:
             last = tool_results[-1]
             final_text = (
                 f"Executed {last.get('tool_name')} ({last.get('status')}): "
@@ -144,6 +218,9 @@ async def persist_result_node(
             row.status = final_status
             row.pending_approval_id = pending_id
             row.plan_summary = list(state.get("plan") or [])
+            row.delegated_agents = list(state.get("delegated_agents") or [])
+            row.agent_outputs = list(state.get("agent_outputs") or [])
+            row.disagreements = list(state.get("disagreements") or [])
             row.workflow_events = events
             row.final_response = state.get("final_response")
             row.error_code = state.get("error_code")

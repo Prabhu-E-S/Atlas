@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from app.agents import AgentRegistry, build_default_agent_registry
 from app.core.config import Settings
 from app.database.engine import DatabaseManager
 from app.documents.retrieval_service import RetrievalService
@@ -26,3 +27,4 @@ class WorkflowDependencies:
     retrieval_service: RetrievalService
     tool_registry: ToolRegistry
     tool_executor: ToolExecutionService
+    agent_registry: AgentRegistry = field(default_factory=build_default_agent_registry)

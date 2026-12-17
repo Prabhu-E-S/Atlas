@@ -365,6 +365,44 @@ export interface WorkflowEventEntry {
   timestamp: string;
 }
 
+export interface AgentFindingRecord {
+  claim: string;
+  evidence_refs: string[];
+  basis: "evidence" | "inference" | "unavailable";
+  stance?: string | null;
+  entity_ref?: string | null;
+}
+
+export interface ProposedActionRecord {
+  tool_name: string;
+  reason: string;
+  arguments: Record<string, unknown>;
+  requires_approval: boolean;
+}
+
+export interface StructuredAgentOutputRecord {
+  agent_name: string;
+  summary: string;
+  findings: AgentFindingRecord[];
+  evidence_refs: string[];
+  uncertainties: string[];
+  proposed_actions: ProposedActionRecord[];
+  errors: string[];
+  tools_used: string[];
+}
+
+export interface AgentDisagreementRecord {
+  topic: string;
+  positions: Array<{
+    agent_name: string;
+    claim: string;
+    evidence_refs?: string[];
+    basis?: string;
+  }>;
+  resolution_status: "unresolved";
+  summary: string;
+}
+
 export interface AgentRunRecord {
   id: string;
   request_id: string;
@@ -376,6 +414,9 @@ export interface AgentRunRecord {
   status: WorkflowRunStatus;
   pending_approval_id?: string | null;
   plan_summary: string[];
+  delegated_agents?: string[];
+  agent_outputs?: StructuredAgentOutputRecord[];
+  disagreements?: AgentDisagreementRecord[];
   workflow_events: WorkflowEventEntry[];
   final_response?: string | null;
   error_code?: string | null;
@@ -1106,7 +1147,7 @@ export async function fetchWorkflowRuns(
 }
 
 export async function startWorkflowRun(
-  payload: { user_request: string; conversation_id?: string },
+  payload: { user_request: string; conversation_id?: string; delegated_agents?: string[] },
   options: RequestOptions = {},
 ): Promise<AgentRunRecord> {
   const { data } = await requestJson<AgentRunRecord>("/api/v1/workflows/runs", {
@@ -1136,7 +1177,7 @@ export async function resumeWorkflowRun(
 }
 
 export async function streamWorkflowRun(
-  payload: { user_request: string; conversation_id?: string },
+  payload: { user_request: string; conversation_id?: string; delegated_agents?: string[] },
   handlers: WorkflowStreamHandlers,
   options: RequestOptions = {},
 ): Promise<void> {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
@@ -55,6 +56,9 @@ def _to_run_record(row: AgentRun) -> AgentRunRecord:
         status=st,
         pending_approval_id=row.pending_approval_id,
         plan_summary=list(row.plan_summary or []),
+        delegated_agents=list(row.delegated_agents or []),
+        agent_outputs=list(row.agent_outputs or []),
+        disagreements=list(row.disagreements or []),
         workflow_events=list(row.workflow_events or []),
         final_response=row.final_response,
         error_code=row.error_code,
@@ -138,6 +142,7 @@ class AgentWorkflowService:
         request_id: str,
         user_request: str,
         conversation_id: UUID | None,
+        delegated_agents: list[str] | None = None,
     ) -> tuple[AgentRunRecord, AgentWorkflowState]:
         run_id = uuid4()
         graph_thread_id = f"thread-{run_id}"
@@ -171,6 +176,9 @@ class AgentWorkflowService:
                 user_request=user_request,
                 status="running",
                 plan_summary=[],
+                delegated_agents=list(delegated_agents or []),
+                agent_outputs=[],
+                disagreements=[],
                 workflow_events=[
                     {
                         "event_type": "workflow_started",
@@ -193,9 +201,16 @@ class AgentWorkflowService:
             "conversation_id": str(conversation_id) if conversation_id else None,
             "graph_thread_id": graph_thread_id,
             "user_request": user_request,
+            "delegated_agents": list(delegated_agents or []),
+            "delegated_agent_index": 0,
+            "delegation_depth": 1,
             "step_count": 0,
             "max_steps": self._deps.settings.workflow_max_steps,
+            "workflow_started_monotonic": time.perf_counter(),
             "tool_calls_completed": [],
+            "agent_outputs": [],
+            "disagreements": [],
+            "evidence_refs": [],
             "events_log": list(record.workflow_events),
         }
         return record, initial_state
@@ -206,6 +221,7 @@ class AgentWorkflowService:
         request_id: str,
         user_request: str,
         conversation_id: UUID | None = None,
+        delegated_agents: list[str] | None = None,
     ) -> AgentRunRecord:
         """Start a workflow synchronously to completion or approval interrupt."""
         self._ensure_ready()
@@ -213,6 +229,7 @@ class AgentWorkflowService:
             request_id=request_id,
             user_request=user_request,
             conversation_id=conversation_id,
+            delegated_agents=delegated_agents,
         )
         compiled = self._get_graph()
         config: dict[str, Any] = {
@@ -309,6 +326,7 @@ class AgentWorkflowService:
         request_id: str,
         user_request: str,
         conversation_id: UUID | None = None,
+        delegated_agents: list[str] | None = None,
     ) -> AsyncIterator[str]:
         """Execute workflow while streaming normalized SSE events for the React Activity UI."""
         self._ensure_ready()
@@ -316,6 +334,7 @@ class AgentWorkflowService:
             request_id=request_id,
             user_request=user_request,
             conversation_id=conversation_id,
+            delegated_agents=delegated_agents,
         )
         compiled = self._get_graph()
         config: dict[str, Any] = {
@@ -361,7 +380,12 @@ class AgentWorkflowService:
                             if isinstance(logs, list) and len(logs) > emitted_count:
                                 for ev in logs[emitted_count:]:
                                     ev_type = str(ev.get("event_type", "node_transition"))
-                                    if ev_type in ("tool_started", "tool_completed"):
+                                    if ev_type in (
+                                        "agent_started",
+                                        "agent_completed",
+                                        "tool_started",
+                                        "tool_completed",
+                                    ):
                                         yield format_sse_event(
                                             ev_type,
                                             {
