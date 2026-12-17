@@ -18,23 +18,23 @@ import { APP_ROUTES, type AppRoute, type NavGroup, type RouteId } from "./routes
 function RouteIcon({ id }: { id: RouteId }) {
   switch (id) {
     case "overview":
-      return <SquaresFour size={18} weight="duotone" />;
+      return <SquaresFour size={17} weight="duotone" />;
     case "ask":
-      return <ChatCircleText size={18} weight="duotone" />;
+      return <ChatCircleText size={17} weight="duotone" />;
     case "projects":
-      return <FolderSimple size={18} weight="duotone" />;
+      return <FolderSimple size={17} weight="duotone" />;
     case "tasks":
-      return <CheckSquare size={18} weight="duotone" />;
+      return <CheckSquare size={17} weight="duotone" />;
     case "inbox":
-      return <EnvelopeSimple size={18} weight="duotone" />;
+      return <EnvelopeSimple size={17} weight="duotone" />;
     case "calendar":
-      return <CalendarBlank size={18} weight="duotone" />;
+      return <CalendarBlank size={17} weight="duotone" />;
     case "research":
-      return <FileMagnifyingGlass size={18} weight="duotone" />;
+      return <FileMagnifyingGlass size={17} weight="duotone" />;
     case "activity":
-      return <Pulse size={18} weight="duotone" />;
+      return <Pulse size={17} weight="duotone" />;
     case "settings":
-      return <GearSix size={18} weight="duotone" />;
+      return <GearSix size={17} weight="duotone" />;
   }
 }
 
@@ -69,8 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return APP_ROUTES.filter(
       (route) =>
         route.label.toLowerCase().includes(q) ||
-        route.summary.toLowerCase().includes(q) ||
-        route.phase.toLowerCase().includes(q),
+        route.summary.toLowerCase().includes(q),
     );
   }, [searchQuery]);
 
@@ -88,13 +87,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         ? "Checking Backend..."
         : "Backend Offline";
 
-  const statusSubtext =
-    loadStatus === "ready" && data
-      ? `API v${data.version} • ${data.phase}`
-      : loadStatus === "loading"
-        ? "Querying /api/v1/system/status"
-        : "Local server unreachable";
-
   const handleSelectRoute = (route: AppRoute) => {
     navigate(route.id);
     setSearchOpen(false);
@@ -106,24 +98,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="atlas-sidebar" aria-label="Workspace sidebar">
         <div className="atlas-brand">
           <div className="atlas-brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 3L21 19H3L12 3Z"
-                stroke="#6EE7B7"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M12 9L16.5 17H7.5L12 9Z"
-                fill="#10B981"
-                fillOpacity="0.35"
-              />
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <circle cx="7" cy="7" r="2.6" fill="#F4F5F7" />
+              <circle cx="17" cy="7" r="2.6" fill="#F57C31" />
+              <circle cx="7" cy="17" r="2.6" fill="#10B981" />
+              <circle cx="17" cy="17" r="2.6" fill="#F4F5F7" />
             </svg>
           </div>
-          <div className="atlas-brand-text">
-            <span className="atlas-brand-name">ATLAS</span>
-            <span className="atlas-brand-sub">Personal Intelligence</span>
-          </div>
+          <span className="atlas-brand-name">ATLAS</span>
         </div>
 
         <nav className="atlas-nav-groups" aria-label="Primary navigation">
@@ -146,15 +128,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                             navigate(route.id);
                           }}
                         >
-                          <span className="atlas-nav-link-main">
-                            <RouteIcon id={route.id} />
-                            <span>{route.label}</span>
-                          </span>
-                          {!route.implemented && (
-                            <span className="atlas-nav-phase">
-                              {route.phase.replace("Phase ", "P")}
-                            </span>
-                          )}
+                          <RouteIcon id={route.id} />
+                          <span>{route.label}</span>
                         </a>
                       </li>
                     );
@@ -165,24 +140,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="atlas-sidebar-footer">
-          <div className="atlas-sidebar-status" aria-live="polite">
-            <div className="atlas-status-pill">
-              <span className={`atlas-status-dot ${statusDotClass}`} />
-              <span>{statusHeadline}</span>
-            </div>
-            <p className="atlas-sidebar-status-sub">{statusSubtext}</p>
+        <div className="atlas-sidebar-footer" aria-live="polite">
+          <div className="atlas-status-pill">
+            <span className={`atlas-status-dot ${statusDotClass}`} />
+            <span>{statusHeadline}</span>
           </div>
-
-          <div className="atlas-workspace-badge">
-            <div className="atlas-avatar-badge" aria-hidden="true">
-              AT
-            </div>
-            <div className="atlas-workspace-meta">
-              <span className="atlas-workspace-title">Local Workspace</span>
-              <span className="atlas-workspace-host">127.0.0.1</span>
-            </div>
-          </div>
+          <p className="atlas-sidebar-meta">
+            {data ? `127.0.0.1 • v${data.version}` : "127.0.0.1 • local"}
+          </p>
         </div>
       </aside>
 
@@ -199,14 +164,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             }}
           >
             <span className="atlas-search-icon" aria-hidden="true">
-              <MagnifyingGlass size={17} />
+              <MagnifyingGlass size={16} />
             </span>
             <input
               ref={searchInputRef}
               type="search"
               className="atlas-search-input"
-              placeholder="Jump to workspace view (cross-source search arrives in Phase 06)..."
-              aria-label="Jump to workspace view"
+              placeholder="Search or jump to a view"
+              aria-label="Search or jump to a view"
               value={searchQuery}
               onFocus={() => setSearchOpen(true)}
               onBlur={() => {
@@ -218,11 +183,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
             />
             <span className="atlas-kbd" aria-hidden="true">
-              Ctrl + K
+              Ctrl K
             </span>
 
             {searchOpen && (
-              <div className="atlas-search-popover" role="listbox" aria-label="Workspace views">
+              <div
+                className="atlas-search-popover"
+                role="listbox"
+                aria-label="Workspace views"
+              >
                 {filteredRoutes.length > 0 ? (
                   filteredRoutes.map((route) => (
                     <button
@@ -236,14 +205,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                     >
                       <span>{route.label}</span>
                       <span className="atlas-tag">
-                        {route.implemented ? "Active" : route.phase}
+                        {route.implemented ? "Ready" : "Pending"}
                       </span>
                     </button>
                   ))
                 ) : (
-                  <p className="atlas-search-note">
-                    No matching views. Entity & document search unlocks in Phases 05–06.
-                  </p>
+                  <p className="atlas-search-note">No matching views.</p>
                 )}
               </div>
             )}
@@ -256,7 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={refresh}
             >
               <ArrowsClockwise size={15} weight="bold" />
-              Check Systems
+              Check Status
             </button>
             <button
               type="button"
@@ -265,22 +232,24 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-expanded={noticesOpen}
               onClick={() => setNoticesOpen((prev) => !prev)}
             >
-              <Bell size={18} />
+              <Bell size={17} />
             </button>
+            <div className="atlas-avatar-badge" aria-label="Local workspace">
+              AT
+            </div>
 
             {noticesOpen && (
               <div
                 className="atlas-search-popover"
-                style={{ left: "auto", right: 0, width: 310, padding: 14 }}
+                style={{ left: "auto", right: 0, width: 260, padding: 14 }}
                 role="dialog"
                 aria-label="System notices"
               >
-                <p className="atlas-kpi-label" style={{ marginBottom: 6 }}>
-                  Phase 02 Shell Notices
+                <p className="atlas-inset-title" style={{ marginBottom: 4 }}>
+                  No alerts
                 </p>
                 <p className="atlas-empty-desc">
-                  Only the local FastAPI status boundary is active right now.
-                  Proactive notifications and briefings unlock in Phase 13.
+                  All scheduled syncs and approvals are idle.
                 </p>
               </div>
             )}
@@ -292,4 +261,3 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
-

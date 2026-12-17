@@ -73,7 +73,7 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
     await waitFor(() => {
       expect(screen.getByText("Backend Reachable")).toBeInTheDocument();
     });
-    expect(screen.getByText("1/2")).toBeInTheDocument();
+    expect(screen.getAllByText("1/2").length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
     expect(screen.getByRole("heading", { name: "Ask ATLAS" })).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(
-      screen.getByRole("searchbox", { name: /Jump to workspace view/i }),
+      screen.getByRole("searchbox", { name: /Search or jump to a view/i }),
     ).toHaveFocus();
   });
 
@@ -105,7 +105,7 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Backend connection unavailable/i),
+        screen.getByText(/Backend unavailable/i),
       ).toBeInTheDocument();
     });
     expect(screen.getByText("Backend Offline")).toBeInTheDocument();
@@ -118,4 +118,3 @@ describe("ATLAS Phase 02 Dashboard Shell", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
-

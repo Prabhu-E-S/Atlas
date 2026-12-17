@@ -1,7 +1,6 @@
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
 import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 import { Clock } from "@phosphor-icons/react/dist/icons/Clock";
-import { WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
 import { getApiBaseUrl } from "../../services/api";
 import { useSystemStatus } from "./SystemStatusContext";
 
@@ -13,10 +12,9 @@ export function SettingsSystemView() {
     <div className="atlas-content">
       <header className="atlas-hero-row">
         <div>
-          <h1 className="atlas-page-title">Settings & System Diagnostics</h1>
+          <h1 className="atlas-page-title">Settings</h1>
           <p className="atlas-page-subtitle">
-            Live local service observability from /api/v1/system/status. No
-            secrets or environment credentials are exposed to the browser.
+            Local service diagnostics and workspace capabilities.
           </p>
         </div>
         <button
@@ -24,8 +22,8 @@ export function SettingsSystemView() {
           className="atlas-btn atlas-btn-light"
           onClick={refresh}
         >
-          <ArrowsClockwise size={16} weight="bold" />
-          Refresh Status
+          <ArrowsClockwise size={15} weight="bold" />
+          Refresh
         </button>
       </header>
 
@@ -33,7 +31,7 @@ export function SettingsSystemView() {
         <div className="atlas-error-banner" role="alert">
           <div className="atlas-error-banner-text">
             <span className="atlas-error-banner-title">
-              Unable to load system status ({error.code})
+              Backend unavailable ({error.code})
             </span>
             <span className="atlas-error-banner-desc">
               {error.message}
@@ -53,16 +51,16 @@ export function SettingsSystemView() {
       <section className="atlas-card" aria-label="Backend status details">
         <div className="atlas-card-header">
           <div>
-            <h2 className="atlas-card-title">API Boundary Diagnostics</h2>
+            <h2 className="atlas-card-title">API Diagnostics</h2>
             <p className="atlas-card-subtitle">
-              Target endpoint: {getApiBaseUrl()}/api/v1/system/status
+              {getApiBaseUrl()}/api/v1/system/status
             </p>
           </div>
           <span
             className={`atlas-tag ${loadStatus === "ready" ? "green" : "warm"}`}
           >
             {loadStatus === "loading"
-              ? "Checking..."
+              ? "Checking"
               : loadStatus === "ready"
                 ? "Reachable"
                 : "Unavailable"}
@@ -72,28 +70,36 @@ export function SettingsSystemView() {
         {loadStatus === "loading" && !data ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="atlas-skeleton" />
-            <div className="atlas-skeleton" style={{ width: "75%" }} />
+            <div className="atlas-skeleton" style={{ width: "70%" }} />
           </div>
         ) : data ? (
           <div className="atlas-capability-grid">
             <div className="atlas-capability-item">
-              <span className="atlas-kpi-sub">Application Version</span>
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>
+                Version
+              </span>
               <strong>
                 {data.app_name} v{data.version}
               </strong>
             </div>
             <div className="atlas-capability-item">
-              <span className="atlas-kpi-sub">Environment Mode</span>
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>
+                Environment
+              </span>
               <strong>{data.environment}</strong>
             </div>
             <div className="atlas-capability-item">
-              <span className="atlas-kpi-sub">Round-trip Latency</span>
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>
+                Latency
+              </span>
               <strong style={{ fontFamily: "var(--font-mono)" }}>
                 {latencyMs !== null ? `${latencyMs} ms` : "—"}
               </strong>
             </div>
             <div className="atlas-capability-item">
-              <span className="atlas-kpi-sub">Request Correlation ID</span>
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>
+                Request ID
+              </span>
               <strong
                 style={{ fontFamily: "var(--font-mono)", fontSize: "0.78rem" }}
               >
@@ -103,8 +109,8 @@ export function SettingsSystemView() {
           </div>
         ) : (
           <p className="atlas-empty-desc">
-            Start FastAPI locally and click Refresh Status to inspect live
-            capabilities. Last attempt: {lastCheckedAt ?? "none"}.
+            Start the backend and click Refresh. Last attempt:{" "}
+            {lastCheckedAt ?? "none"}.
           </p>
         )}
       </section>
@@ -113,9 +119,9 @@ export function SettingsSystemView() {
         <section className="atlas-card" aria-label="Capability readiness matrix">
           <div className="atlas-card-header">
             <div>
-              <h2 className="atlas-card-title">Capability Matrix</h2>
+              <h2 className="atlas-card-title">Modules</h2>
               <p className="atlas-card-subtitle">
-                Each module activates only when its phase backend and tests are in place.
+                Registered local workspace capabilities.
               </p>
             </div>
           </div>
@@ -123,7 +129,7 @@ export function SettingsSystemView() {
           <div className="atlas-capability-grid">
             {Object.entries(data.capabilities).map(([name, cap]) => (
               <div key={name} className="atlas-capability-item">
-                <div className="atlas-kpi-top">
+                <div className="atlas-light-header">
                   <strong style={{ textTransform: "capitalize" }}>
                     {name.replace("_", " ")}
                   </strong>
@@ -136,7 +142,7 @@ export function SettingsSystemView() {
                     ) : (
                       <Clock size={12} />
                     )}
-                    {cap.phase}
+                    {cap.available ? "Active" : "Pending"}
                   </span>
                 </div>
                 <p className="atlas-empty-desc">{cap.detail}</p>
@@ -145,27 +151,6 @@ export function SettingsSystemView() {
           </div>
         </section>
       )}
-
-      <section className="atlas-card" aria-label="Future settings placeholders">
-        <div className="atlas-card-header">
-          <div>
-            <h2 className="atlas-card-title">Planned Local Configuration</h2>
-            <p className="atlas-card-subtitle">
-              Controls for Ollama models, integration tokens (OS store),
-              scheduler, and database backups unlock in Phases 03–15.
-            </p>
-          </div>
-          <WarningCircle size={20} color="var(--text-muted)" />
-        </div>
-        <div className="atlas-empty-box">
-          <p className="atlas-empty-title">Read-only diagnostics in Phase 02</p>
-          <p className="atlas-empty-desc">
-            Secrets, OAuth client files, and database connection strings remain
-            strictly backend-only in <code>.env</code> and OS credential storage.
-          </p>
-        </div>
-      </section>
     </div>
   );
 }
-

@@ -11,35 +11,24 @@ export function NotImplementedView({ route }: { route: AppRoute }) {
       <header className="atlas-hero-row">
         <div>
           <h1 className="atlas-page-title">{route.label}</h1>
-          <p className="atlas-page-subtitle">
-            Not available yet — scheduled for {route.phase}.
-          </p>
+          <p className="atlas-page-subtitle">Not available yet</p>
         </div>
-        <span className="atlas-phase-pill">{route.phase.toUpperCase()}</span>
       </header>
 
-      <section className="atlas-placeholder-card" aria-label={`${route.label} status`}>
-        <div className="atlas-kpi-top">
+      <section
+        className="atlas-placeholder-card"
+        aria-label={`${route.label} status`}
+      >
+        <div className="atlas-light-header">
           <span className="atlas-kpi-badge warm">
-            <HourglassMedium size={20} weight="duotone" />
+            <HourglassMedium size={18} weight="duotone" />
           </span>
           <span className="atlas-tag warm">Not Implemented Yet</span>
         </div>
 
-        <div>
-          <h2 className="atlas-card-title">What {route.label} will do</h2>
-          <p className="atlas-empty-desc" style={{ marginTop: 8 }}>
-            {route.summary}
-          </p>
-        </div>
-
         <div className="atlas-empty-box">
-          <p className="atlas-empty-title">Why this view is empty right now</p>
-          <p className="atlas-empty-desc">
-            ATLAS builds one verifiable phase at a time without fake metrics or
-            mock data. Prerequisites before enabling this page:{" "}
-            <strong>{route.prerequisites}</strong>
-          </p>
+          <p className="atlas-empty-title">{route.label} is not connected</p>
+          <p className="atlas-empty-desc">{route.summary}</p>
         </div>
 
         <div>
@@ -48,7 +37,7 @@ export function NotImplementedView({ route }: { route: AppRoute }) {
             className="atlas-btn atlas-btn-elevated"
             onClick={() => navigate("overview")}
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={15} />
             Back to Overview
           </button>
         </div>
@@ -56,4 +45,3 @@ export function NotImplementedView({ route }: { route: AppRoute }) {
     </div>
   );
 }
-

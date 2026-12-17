@@ -22,11 +22,11 @@ button {
   font-family: inherit;
 }
 
-/* Shell Frame */
+/* Outer Shell */
 .atlas-shell {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 244px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   background-color: var(--bg-canvas);
 }
 
@@ -34,10 +34,10 @@ button {
 .atlas-sidebar {
   background-color: var(--bg-canvas);
   border-right: 1px solid var(--border-subtle);
-  padding: 22px 16px 18px;
+  padding: 24px 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -47,50 +47,36 @@ button {
 .atlas-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 4px 8px;
+  gap: 10px;
+  padding: 2px 10px;
 }
 
 .atlas-brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
-.atlas-brand-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
 .atlas-brand-name {
-  font-size: 1.02rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--text-primary);
-}
-
-.atlas-brand-sub {
-  font-size: 0.72rem;
-  color: var(--text-muted);
 }
 
 .atlas-nav-groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .atlas-nav-group-label {
-  margin: 0 0 8px 10px;
+  margin: 0 0 8px 12px;
   font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -101,37 +87,29 @@ button {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .atlas-nav-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 11px;
   padding: 9px 12px;
   border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 500;
   color: var(--text-muted);
   border: 1px solid transparent;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
-}
-
-.atlas-nav-link-main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
 .atlas-nav-link:hover {
-  background-color: rgba(39, 41, 46, 0.55);
+  background-color: rgba(39, 41, 46, 0.5);
   color: var(--text-primary);
 }
 
 .atlas-nav-link[aria-current="page"] {
-  background-color: var(--bg-elevated);
+  background-color: var(--bg-card);
   color: var(--text-primary);
   border-color: var(--border-subtle);
   font-weight: 600;
@@ -141,46 +119,28 @@ button {
 .atlas-btn:focus-visible,
 .atlas-icon-btn:focus-visible,
 .atlas-search-input:focus-visible,
-.atlas-card-link:focus-visible {
+.atlas-card-link:focus-visible,
+.atlas-kpi-card:focus-visible {
   outline: 2px solid var(--accent-green-primary);
   outline-offset: 2px;
 }
 
-.atlas-nav-phase {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  color: var(--text-muted);
-  padding: 2px 6px;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.04);
-}
-
-/* Sidebar Bottom System Status + Workspace Identity */
+/* Sidebar Footer */
 .atlas-sidebar-footer {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 12px;
+  gap: 10px;
+  padding: 12px 10px 0;
   border-top: 1px solid var(--border-subtle);
 }
 
-.atlas-sidebar-status {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .atlas-status-pill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.82rem;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -203,78 +163,44 @@ button {
   background-color: var(--accent-danger);
 }
 
-.atlas-sidebar-status-sub {
+.atlas-sidebar-meta {
   margin: 0;
-  font-size: 0.74rem;
-  color: var(--text-muted);
-}
-
-.atlas-workspace-badge {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-}
-
-.atlas-avatar-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  color: var(--accent-green-secondary);
-  display: grid;
-  place-items: center;
-  font-size: 0.78rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.atlas-workspace-meta {
-  display: flex;
-  flex-direction: column;
-}
-
-.atlas-workspace-title {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.atlas-workspace-host {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 
-/* Main Column */
+/* Main Workspace */
 .atlas-main-wrap {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 18px 28px 28px;
+  padding: 20px 28px 28px;
   gap: 20px;
+  background-color: var(--bg-shell);
 }
 
-/* Top Command Bar */
+/* Top Bar */
 .atlas-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  max-width: 1320px;
+  width: 100%;
 }
 
 .atlas-search-form {
   position: relative;
   flex: 1;
-  max-width: 470px;
+  max-width: 440px;
   display: flex;
   align-items: center;
 }
 
 .atlas-search-icon {
   position: absolute;
-  left: 14px;
+  left: 15px;
   color: var(--text-muted);
   pointer-events: none;
   display: flex;
@@ -282,13 +208,13 @@ button {
 
 .atlas-search-input {
   width: 100%;
-  height: 42px;
-  background-color: var(--bg-elevated);
+  height: 40px;
+  background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
-  padding: 0 74px 0 40px;
+  padding: 0 70px 0 40px;
   color: var(--text-primary);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-family: inherit;
 }
 
@@ -298,11 +224,11 @@ button {
 
 .atlas-kbd {
   position: absolute;
-  right: 10px;
+  right: 8px;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--text-muted);
-  background-color: var(--bg-card);
+  background-color: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
   padding: 3px 9px;
@@ -317,9 +243,9 @@ button {
   background-color: var(--bg-card);
   border: 1px solid var(--border-strong);
   border-radius: 14px;
-  padding: 8px;
+  padding: 6px;
   z-index: 30;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
 }
 
 .atlas-search-item {
@@ -328,12 +254,12 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
+  padding: 8px 11px;
   border-radius: 8px;
   border: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   cursor: pointer;
   text-align: left;
 }
@@ -343,8 +269,8 @@ button {
 }
 
 .atlas-search-note {
-  margin: 4px 8px;
-  font-size: 0.76rem;
+  margin: 6px 10px;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 
@@ -358,11 +284,11 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 600;
-  padding: 10px 18px;
+  padding: 9px 17px;
   border: 1px solid transparent;
   cursor: pointer;
   transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
@@ -378,16 +304,16 @@ button {
 }
 
 .atlas-btn-light:hover {
-  background-color: #eef1f5;
+  background-color: #eceef2;
 }
 
-.atlas-btn-dark {
-  background-color: var(--bg-canvas);
+.atlas-btn-deep {
+  background-color: var(--accent-green-deep);
   color: var(--text-primary);
 }
 
-.atlas-btn-dark:hover {
-  background-color: #1d1f24;
+.atlas-btn-deep:hover {
+  background-color: #0e4a37;
 }
 
 .atlas-btn-elevated {
@@ -401,8 +327,8 @@ button {
 }
 
 .atlas-icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -421,9 +347,23 @@ button {
   border-color: var(--border-strong);
 }
 
-/* Content Area */
+.atlas-avatar-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Main Content Wrapper */
 .atlas-content {
-  max-width: 1360px;
+  max-width: 1320px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -441,7 +381,7 @@ button {
 
 .atlas-page-title {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.85rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--text-primary);
@@ -453,26 +393,9 @@ button {
   color: var(--text-muted);
 }
 
-.atlas-hero-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .atlas-date-label {
   font-size: 0.84rem;
   color: var(--text-muted);
-}
-
-.atlas-phase-pill {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--accent-green-secondary);
 }
 
 /* Error Banner */
@@ -480,7 +403,7 @@ button {
   background-color: var(--accent-danger-soft);
   border: 1px solid rgba(239, 95, 95, 0.35);
   border-radius: 14px;
-  padding: 14px 18px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -491,11 +414,11 @@ button {
 .atlas-error-banner-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .atlas-error-banner-title {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -505,38 +428,55 @@ button {
   color: #f3c4c4;
 }
 
-/* Bento Grid Layout (mirroring UI image.jpg geometry) */
+/* Equa-Style 2-Column Asymmetric Bento Grid */
+.atlas-equa-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.atlas-equa-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.atlas-equa-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Row 1: 4 Compact KPI Cards */
 .atlas-bento-kpi-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .atlas-kpi-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
-  padding: 18px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 128px;
+  transition: border-color 150ms var(--ease-out);
 }
 
 .atlas-kpi-card:hover {
   border-color: var(--border-strong);
 }
 
-.atlas-kpi-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 .atlas-kpi-badge {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -544,18 +484,13 @@ button {
 }
 
 .atlas-kpi-badge.warm {
-  background-color: var(--accent-warm-soft);
-  color: var(--accent-warm);
+  background-color: var(--accent-warm);
+  color: var(--bg-light);
 }
 
 .atlas-kpi-badge.green {
-  background-color: var(--accent-green-soft);
-  color: var(--accent-green-primary);
-}
-
-.atlas-kpi-badge.mint {
-  background-color: rgba(110, 231, 183, 0.14);
-  color: var(--accent-green-secondary);
+  background-color: var(--accent-green-primary);
+  color: var(--bg-light);
 }
 
 .atlas-kpi-badge.slate {
@@ -563,35 +498,14 @@ button {
   color: var(--text-primary);
 }
 
-.atlas-tag {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background-color: var(--bg-elevated);
-  color: var(--text-muted);
-}
-
-.atlas-tag.green {
-  background-color: var(--accent-green-soft);
-  color: var(--accent-green-tint);
-}
-
-.atlas-tag.warm {
-  background-color: var(--accent-warm-soft);
-  color: var(--accent-warm);
-}
-
 .atlas-kpi-value-row {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
 }
 
 .atlas-kpi-value {
-  font-family: var(--font-mono);
-  font-size: 1.75rem;
+  font-size: 1.7rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
@@ -599,30 +513,40 @@ button {
 }
 
 .atlas-kpi-unit {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  font-weight: 500;
 }
 
 .atlas-kpi-label {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.atlas-kpi-sub {
-  font-size: 0.76rem;
+  margin: 4px 0 0;
+  font-size: 0.78rem;
   color: var(--text-muted);
-  margin: 3px 0 0;
 }
 
-/* Middle Bento Row (Wide Briefing + Right Readiness Ring) */
-.atlas-bento-mid-row {
+/* 4th KPI Card Dot Matrix (matching Equa Activity Time) */
+.atlas-dot-matrix {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(290px, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(8, 8px);
+  gap: 5px;
 }
 
+.atlas-matrix-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #2f3239;
+}
+
+.atlas-matrix-dot.active {
+  background-color: var(--accent-green-primary);
+}
+
+.atlas-matrix-dot.warm {
+  background-color: var(--accent-warm);
+}
+
+/* Row 2: Wide Daily Briefing Card (matching Productivity Trends) */
 .atlas-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -642,21 +566,21 @@ button {
 
 .atlas-card-title {
   margin: 0;
-  font-size: 1.02rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
 .atlas-card-subtitle {
   margin: 3px 0 0;
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   color: var(--text-muted);
 }
 
 .atlas-card-link {
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--accent-green-secondary);
+  color: var(--text-muted);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -664,10 +588,59 @@ button {
 }
 
 .atlas-card-link:hover {
-  color: var(--accent-green-tint);
+  color: var(--text-primary);
 }
 
-/* Daily Briefing Rows (from Content image.png, honest states) */
+.atlas-briefing-split {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.atlas-briefing-summary-box {
+  background-color: var(--bg-inset);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.atlas-briefing-big {
+  font-size: 1.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.atlas-briefing-big span {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 3px;
+}
+
+.atlas-briefing-caption {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.atlas-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  background-color: var(--bg-canvas);
+  color: var(--accent-green-secondary);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .atlas-briefing-list {
   display: flex;
   flex-direction: column;
@@ -679,111 +652,66 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 14px;
+  padding: 10px 14px;
   border-radius: 12px;
-  background-color: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
 }
 
 .atlas-briefing-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .atlas-briefing-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background-color: var(--bg-elevated);
-  display: grid;
-  place-items: center;
-  color: var(--text-primary);
+  color: var(--text-muted);
+  display: flex;
   flex-shrink: 0;
 }
 
 .atlas-briefing-title {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-primary);
 }
 
-.atlas-briefing-desc {
-  margin: 2px 0 0;
-  font-size: 0.77rem;
+.atlas-briefing-status {
+  font-size: 0.76rem;
   color: var(--text-muted);
 }
 
-/* Readiness Ring Card */
-.atlas-ring-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 0;
-}
-
-.atlas-ring-svg {
-  width: 150px;
-  height: 150px;
-}
-
-.atlas-legend-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.atlas-legend-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.82rem;
-}
-
-.atlas-legend-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-}
-
-.atlas-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-/* Bottom Row (3 cards: White Runtime Card, Charcoal Projects/Tasks Card, Emerald AI Card) */
-.atlas-bento-bottom-row {
+/* Row 3 Left: White Runtime Card + Charcoal Queue Card */
+.atlas-bottom-pair {
   display: grid;
-  grid-template-columns: minmax(260px, 0.95fr) minmax(300px, 1.25fr) minmax(260px, 0.95fr);
-  gap: 16px;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
 }
 
-/* High-Contrast White Card (Equa Time Tracker Card -> ATLAS Live Runtime Card) */
+/* High-Contrast White Card (matching Equa Time Tracker) */
 .atlas-card-light {
   background-color: var(--bg-light);
   color: var(--text-on-light);
   border-radius: 20px;
-  padding: 20px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
 }
 
 .atlas-light-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .atlas-light-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--text-on-light);
 }
@@ -795,8 +723,8 @@ button {
 }
 
 .atlas-light-icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: none;
   display: grid;
@@ -824,86 +752,219 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2px 0;
 }
 
 .atlas-arc-metric {
   font-family: var(--font-mono);
-  font-size: 1.55rem;
+  font-size: 1.6rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-on-light);
-  margin-top: -28px;
+  margin-top: -32px;
 }
 
 .atlas-arc-sub {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--text-muted-on-light);
-  margin-top: 4px;
+  margin-top: 6px;
   text-align: center;
 }
 
-.atlas-light-meta {
+/* Queue / Reminders Inset Card (matching Equa Reminders) */
+.atlas-inset-item {
+  background-color: var(--bg-inset);
+  border-radius: 14px;
+  padding: 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.75rem;
-  color: var(--text-muted-on-light);
-  border-top: 1px solid rgba(19, 20, 22, 0.08);
-  padding-top: 10px;
+  gap: 14px;
+  margin-top: auto;
 }
 
-/* Emerald Gradient Spotlight Card (Equa AI Insights Card) */
-.atlas-card-ai-gradient {
-  background: var(--gradient-ai-card);
+.atlas-inset-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.atlas-inset-desc {
+  margin: 4px 0 10px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.atlas-inset-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-tag-warm {
+  background-color: var(--accent-warm);
+  color: var(--bg-light);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+
+.atlas-tag-muted {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.atlas-inset-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: var(--bg-elevated);
+  color: var(--accent-green-secondary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Right Column Top Card: System Readiness (matching Work-Life Balance) */
+.atlas-readiness-card {
+  flex: 1;
+  justify-content: space-between;
+}
+
+.atlas-ring-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.atlas-ring-svg {
+  width: 152px;
+  height: 152px;
+}
+
+.atlas-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.atlas-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+
+.atlas-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.atlas-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* Right Column Bottom Card: Solid Flat Emerald Card (Zero Gradient) */
+.atlas-card-emerald {
+  background-color: var(--accent-green-primary);
   color: var(--text-on-light);
   border-radius: 20px;
-  padding: 20px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
 }
 
-.atlas-ai-pill {
+.atlas-emerald-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.atlas-emerald-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   background-color: rgba(19, 20, 22, 0.14);
   color: var(--text-on-light);
   border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 0.75rem;
+  padding: 4px 10px;
+  font-size: 0.74rem;
   font-weight: 700;
-  width: fit-content;
 }
 
-.atlas-ai-message-box {
-  background-color: rgba(255, 255, 255, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+.atlas-emerald-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.atlas-emerald-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: rgba(19, 20, 22, 0.28);
+}
+
+.atlas-emerald-dots span.active {
+  width: 14px;
+  border-radius: 999px;
+  background-color: var(--bg-light);
+}
+
+.atlas-emerald-bubble {
+  background-color: var(--bg-light);
+  color: var(--text-on-light);
   border-radius: 14px;
-  padding: 14px;
-  font-size: 0.87rem;
+  padding: 13px 14px;
+  font-size: 0.84rem;
   line-height: 1.45;
   font-weight: 500;
-  color: var(--text-on-light);
 }
 
-.atlas-ai-actions {
+.atlas-emerald-actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* Empty State & Placeholder Pages */
+/* Shared Tags & Secondary Views */
+.atlas-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.atlas-tag.green {
+  background-color: var(--accent-green-soft);
+  color: var(--accent-green-tint);
+}
+
+.atlas-tag.warm {
+  background-color: var(--accent-warm-soft);
+  color: var(--accent-warm);
+}
+
 .atlas-empty-box {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--bg-inset);
   border: 1px dashed var(--border-strong);
   border-radius: 14px;
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .atlas-empty-title {
@@ -924,8 +985,8 @@ button {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 20px;
-  padding: 28px;
-  max-width: 760px;
+  padding: 26px;
+  max-width: 680px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -933,13 +994,12 @@ button {
 
 .atlas-capability-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
 }
 
 .atlas-capability-item {
-  background-color: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
   border-radius: 12px;
   padding: 14px;
   display: flex;
@@ -947,21 +1007,21 @@ button {
   gap: 6px;
 }
 
-/* Skeleton Loader */
+/* Flat Neutral Skeleton Placeholder (no gradient shimmer) */
 .atlas-skeleton {
   height: 16px;
   border-radius: 6px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.06) 75%);
-  background-size: 200% 100%;
-  animation: atlas-shimmer 1.4s infinite linear;
+  background-color: var(--bg-elevated);
+  animation: atlas-pulse 1.4s ease-in-out infinite;
 }
 
-@keyframes atlas-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
+@keyframes atlas-pulse {
+  0%,
   100% {
-    background-position: -200% 0;
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
   }
 }
 
@@ -976,15 +1036,12 @@ button {
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
+  .atlas-equa-grid {
+    grid-template-columns: 1fr;
+  }
   .atlas-bento-kpi-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .atlas-bento-mid-row {
-    grid-template-columns: 1fr;
-  }
-  .atlas-bento-bottom-row {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1009,8 +1066,9 @@ button {
     flex-direction: column;
     align-items: stretch;
   }
+  .atlas-briefing-split,
+  .atlas-bottom-pair,
   .atlas-bento-kpi-row {
     grid-template-columns: 1fr;
   }
 }
-
