@@ -30,11 +30,29 @@ PROJECT_AGENT_SPEC = AgentSpec(
     ),
     input_schema=AgentTaskInput,
     output_schema=StructuredAgentOutput,
-    allowed_tool_names=frozenset({"read_project_status", "get_workspace_overview"}),
+    allowed_tool_names=frozenset(
+        {
+            "read_project_status",
+            "get_workspace_overview",
+            "list_repositories",
+            "get_repository_activity",
+            "list_open_issues",
+            "get_pull_request_summary",
+        }
+    ),
     context_requirements=AgentContextRequirements(
         allowed_entity_types=frozenset({"project", "task", "decision", "source_record"}),
         allowed_source_types=frozenset(
-            {"github", "github_issue", "github_pr", "manual", "local", "repo"}
+            {
+                "github",
+                "github_repo",
+                "github_issue",
+                "github_pr",
+                "github_commit",
+                "manual",
+                "local",
+                "repo",
+            }
         ),
         include_documents=False,
         max_entities=8,

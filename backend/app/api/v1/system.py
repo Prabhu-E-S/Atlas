@@ -161,9 +161,13 @@ async def get_system_status(
             ),
         ),
         "integrations": CapabilityState(
-            available=False,
-            phase="Phases 10-11",
-            detail="Read-only GitHub, Gmail, and Calendar sync connect in Phases 10-11.",
+            available=(db_health.status == "reachable" and db_health.github_schema_ready),
+            phase="Phase 10",
+            detail=(
+                "Read-only GitHub PAT integration ready (Gmail & Calendar connect in Phase 11)."
+                if (db_health.status == "reachable" and db_health.github_schema_ready)
+                else db_health.detail
+            ),
         ),
     }
 

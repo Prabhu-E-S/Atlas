@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from app.core.config import Settings
+from app.core.errors import AtlasAPIError
 from app.database.engine import DatabaseManager
 from app.database.models.runtime import ToolExecution
 from app.harness.approval_service import ApprovalService, compute_payload_hash
@@ -379,6 +380,10 @@ class ToolExecutionService:
             except TimeoutError:
                 final_status = "timeout"
                 final_error_code = "tool_timeout"
+            except AtlasAPIError as exc:
+                final_status = "denied" if exc.status_code == 403 else "error"
+                final_error_code = exc.code
+                break
             except Exception:
                 final_status = "error"
                 final_error_code = "tool_execution_error"
@@ -468,7 +473,7 @@ class ToolExecutionService:
             )
 
         return ToolResult(
-            status="error",
+            status="denied" if final_status == "denied" else "error",
             data={"detail": f"Tool execution {final_status} ({final_error_code})."},
             error_code=final_error_code,
             execution_id=execution_id,

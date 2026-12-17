@@ -7,18 +7,24 @@ import {
   createDecision,
   createProject,
   fetchProjectContext,
+  fetchProjectGitHubActivity,
   fetchProjects,
   type ContextPackage,
+  type ProjectGitHubActivityResponse,
   type ProjectRecord,
 } from "../../services/api";
+import { useSystemStatus } from "../system/SystemStatusContext";
 import { EvidencePanel } from "./EvidencePanel";
 
 export function ProjectsView() {
+  const { data: systemData } = useSystemStatus();
+  const integrationsReady = Boolean(systemData?.capabilities.integrations?.available);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [projectContext, setProjectContext] = useState<ContextPackage | null>(
     null,
   );
+  const [githubActivity, setGithubActivity] = useState<ProjectGitHubActivityResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [contextLoading, setContextLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,12 +84,20 @@ export function ProjectsView() {
   useEffect(() => {
     if (!selectedId) {
       setProjectContext(null);
+      setGithubActivity(null);
       return;
     }
     const controller = new AbortController();
     void loadContext(selectedId, controller.signal);
+    if (integrationsReady) {
+      void fetchProjectGitHubActivity(selectedId, { signal: controller.signal })
+        .then((res) => setGithubActivity(res))
+        .catch(() => setGithubActivity(null));
+    } else {
+      setGithubActivity(null);
+    }
     return () => controller.abort();
-  }, [selectedId, loadContext]);
+  }, [selectedId, loadContext, integrationsReady]);
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -412,6 +426,66 @@ export function ProjectsView() {
                 warnings={projectContext?.warnings ?? []}
                 conflictNote={selectedProject.conflict_note}
               />
+
+              {integrationsReady && (
+                <section className="atlas-card" aria-label="Linked GitHub activity">
+                  <div className="atlas-card-header">
+                    <div>
+                      <h2 className="atlas-card-title">GitHub Repositories &amp; Activity</h2>
+                      <p className="atlas-card-subtitle">
+                        {githubActivity?.last_synced_at
+                          ? `Last synced: ${new Date(githubActivity.last_synced_at).toLocaleString()}`
+                          : "Link repositories to this project in Settings"}
+                      </p>
+                    </div>
+                    {githubActivity?.stale && <span className="atlas-tag warm">stale</span>}
+                  </div>
+
+                  {!githubActivity || githubActivity.repositories.length === 0 ? (
+                    <p className="atlas-empty-desc">
+                      No GitHub repositories mapped to this project yet.
+                    </p>
+                  ) : (
+                    <div className="atlas-briefing-list">
+                      {githubActivity.repositories.map((repo) => (
+                        <div key={repo.id} className="atlas-briefing-row">
+                          <span className="atlas-briefing-left">
+                            <span className="atlas-tag green">{repo.full_name}</span>
+                            <span className="atlas-empty-desc">
+                              {repo.open_issues_count} issues • {repo.open_prs_count} PRs •{" "}
+                              {repo.recent_commits_count} commits
+                            </span>
+                          </span>
+                          <span className={`atlas-tag ${repo.last_sync_status === "ok" ? "green" : "warm"}`}>
+                            {repo.last_sync_status}
+                          </span>
+                        </div>
+                      ))}
+
+                      {githubActivity.recent_items.map((item) => (
+                        <div key={item.external_id} className="atlas-evidence-item">
+                          <div className="atlas-light-header">
+                            <span className="atlas-tag">{item.object_type}</span>
+                            <span className="atlas-tag-muted">{item.state || item.freshness_status}</span>
+                          </div>
+                          {item.html_url ? (
+                            <a
+                              href={item.html_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ color: "var(--text-primary)", fontSize: "0.86rem" }}
+                            >
+                              {item.title}
+                            </a>
+                          ) : (
+                            <p className="atlas-empty-desc">{item.title}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
             </>
           )}
         </div>

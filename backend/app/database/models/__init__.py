@@ -8,6 +8,12 @@ from app.database.models.documents import (
     DocumentVersion,
 )
 from app.database.models.evidence import EvidenceLink
+from app.database.models.integrations import (
+    ExternalObjectMap,
+    GitHubRepositoryConfig,
+    IntegrationConnection,
+    IntegrationSyncRun,
+)
 from app.database.models.knowledge import (
     CalendarEvent,
     Decision,
@@ -36,6 +42,10 @@ __all__ = [
     "DocumentChunk",
     "DocumentVersion",
     "EvidenceLink",
+    "ExternalObjectMap",
+    "GitHubRepositoryConfig",
+    "IntegrationConnection",
+    "IntegrationSyncRun",
     "Message",
     "Person",
     "Project",

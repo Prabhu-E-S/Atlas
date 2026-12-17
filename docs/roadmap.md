@@ -11,7 +11,7 @@
 | 07 | ATLAS agent harness | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 08 | LangGraph orchestration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 09 | Specialized agents | Implemented (verified locally, uncommitted on `dev-prabhu`) |
-| 10 | GitHub integration | Pending |
+| 10 | GitHub integration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 11 | Gmail and Google Calendar integration | Pending |
 | 12 | Controlled task execution | Pending |
 | 13 | Proactive intelligence and scheduling | Pending |

@@ -20,6 +20,7 @@ from app.documents.retrieval_service import RetrievalService
 from app.harness.approval_service import ApprovalService
 from app.harness.executor import ToolExecutionService
 from app.harness.registry import ToolRegistry, build_default_tool_registry
+from app.integrations.github.sync import GitHubSyncService
 from app.memory.context_service import ContextService
 from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
@@ -61,6 +62,7 @@ def create_app(
     embedding_service: EmbeddingService | None = None,
     tool_registry: ToolRegistry | None = None,
     checkpointer_manager: WorkflowCheckpointerManager | None = None,
+    github_sync_service: GitHubSyncService | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
@@ -127,6 +129,10 @@ def create_app(
     application.state.tool_registry = resolved_registry
     application.state.approval_service = approval_service
     application.state.tool_execution_service = tool_executor
+    application.state.github_sync_service = github_sync_service or GitHubSyncService(
+        settings=cfg,
+        db_manager=managed_db,
+    )
 
     workflow_deps = WorkflowDependencies(
         settings=cfg,

@@ -153,6 +153,7 @@ class DatabaseManager:
                 harness_schema_ready=False,
                 workflows_schema_ready=False,
                 agents_schema_ready=False,
+                github_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -182,6 +183,12 @@ class DatabaseManager:
         has_agents_schema = has_workflows_schema and (
             {"delegated_agents", "agent_outputs", "disagreements"} <= agent_run_cols
         )
+        has_github_schema = {
+            "integration_connections",
+            "github_repositories",
+            "integration_sync_runs",
+            "external_object_map",
+        } <= tables
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -192,6 +199,7 @@ class DatabaseManager:
                 harness_schema_ready=False,
                 workflows_schema_ready=False,
                 agents_schema_ready=False,
+                github_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
@@ -204,8 +212,20 @@ class DatabaseManager:
             and has_harness_schema
             and has_workflows_schema
             and has_agents_schema
+            and has_github_schema
         ):
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif (
+            has_context_schema
+            and has_documents_schema
+            and has_harness_schema
+            and has_workflows_schema
+            and has_agents_schema
+        ):
+            detail = (
+                "PostgreSQL connected (agents ready; "
+                "run alembic upgrade head for GitHub integration)."
+            )
         elif (
             has_context_schema
             and has_documents_schema
@@ -237,6 +257,7 @@ class DatabaseManager:
             harness_schema_ready=has_harness_schema,
             workflows_schema_ready=has_workflows_schema,
             agents_schema_ready=has_agents_schema,
+            github_schema_ready=has_github_schema,
             detail=detail,
         )
 

@@ -15,6 +15,7 @@ import {
   type AuditEventRecord,
   type HarnessToolPublic,
 } from "../../services/api";
+import { GitHubIntegrationPanel } from "../settings/integrations/GitHubIntegrationPanel";
 import { useSystemStatus } from "./SystemStatusContext";
 
 export function SettingsSystemView() {
@@ -28,6 +29,7 @@ export function SettingsSystemView() {
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
   const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
+  const integrationsReady = Boolean(data?.capabilities.integrations?.available);
 
   const loadHarnessState = useCallback(
     async (signal?: AbortSignal) => {
@@ -340,6 +342,8 @@ export function SettingsSystemView() {
           )}
         </section>
       )}
+
+      <GitHubIntegrationPanel integrationsReady={integrationsReady} />
     </div>
   );
 }

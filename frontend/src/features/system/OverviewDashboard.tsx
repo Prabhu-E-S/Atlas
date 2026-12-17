@@ -12,8 +12,10 @@ import { useRouter } from "../../app/router";
 import {
   fetchApprovals,
   fetchDocuments,
+  fetchGitHubStatus,
   fetchProjects,
   fetchTasks,
+  type GitHubStatusResponse,
   type TaskRecord,
 } from "../../services/api";
 import { SystemStatusCard } from "./SystemStatusCard";
@@ -42,10 +44,12 @@ export function OverviewDashboard() {
   const [documentCount, setDocumentCount] = useState<number>(0);
   const [pendingApprovals, setPendingApprovals] = useState<number>(0);
   const [recentTasks, setRecentTasks] = useState<TaskRecord[]>([]);
+  const [githubStatus, setGithubStatus] = useState<GitHubStatusResponse | null>(null);
 
   const contextReady = Boolean(data?.capabilities.context_engine?.available);
   const documentsReady = Boolean(data?.capabilities.documents_rag?.available);
   const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
+  const integrationsReady = Boolean(data?.capabilities.integrations?.available);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,11 +93,21 @@ export function OverviewDashboard() {
       setPendingApprovals(0);
     }
 
+    if (integrationsReady) {
+      calls.push(
+        fetchGitHubStatus({ signal: controller.signal })
+          .then((res) => setGithubStatus(res))
+          .catch(() => undefined),
+      );
+    } else {
+      setGithubStatus(null);
+    }
+
     if (calls.length > 0) {
       void Promise.all(calls);
     }
     return () => controller.abort();
-  }, [contextReady, documentsReady, harnessReady]);
+  }, [contextReady, documentsReady, harnessReady, integrationsReady]);
 
   const capabilities = data ? Object.entries(data.capabilities) : [];
   const activeCount = capabilities.filter(([, cap]) => cap.available).length;
@@ -323,7 +337,13 @@ export function OverviewDashboard() {
                     </span>
                     <span className="atlas-briefing-title">GitHub</span>
                   </span>
-                  <span className="atlas-briefing-status">No repositories</span>
+                  <span className="atlas-briefing-status">
+                    {githubStatus?.connected
+                      ? githubStatus.stale
+                        ? `${githubStatus.selected_repo_count} repo(s) • stale`
+                        : `${githubStatus.selected_repo_count} selected`
+                      : "No repositories"}
+                  </span>
                 </a>
 
                 <a

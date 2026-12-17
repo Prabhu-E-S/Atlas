@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-09"
+    app_phase: str = "phase-10"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     workflow_max_delegated_agents: int = Field(default=3, ge=1, le=6)
     workflow_max_delegation_depth: int = Field(default=1, ge=1, le=3)
     workflow_max_context_chars: int = Field(default=12000, ge=2000, le=32000)
+
+    # Read-only GitHub integration settings (Phase 10)
+    github_api_base_url: str = "https://api.github.com"
+    github_api_version: str = "2022-11-28"
+    github_timeout_seconds: float = Field(default=15.0, ge=2.0, le=60.0)
+    github_sync_initial_days: int = Field(default=30, ge=1, le=365)
+    github_sync_max_items_per_repo: int = Field(default=50, ge=5, le=200)
 
 
 @lru_cache

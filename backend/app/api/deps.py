@@ -9,6 +9,7 @@ from app.documents.retrieval_service import RetrievalService
 from app.harness.approval_service import ApprovalService
 from app.harness.executor import ToolExecutionService
 from app.harness.registry import ToolRegistry
+from app.integrations.github.sync import GitHubSyncService
 from app.memory.context_service import ContextService
 from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
@@ -68,3 +69,8 @@ def get_tool_execution_service(request: Request) -> ToolExecutionService:
 def get_agent_workflow_service(request: Request) -> AgentWorkflowService:
     """Return the application-scoped AgentWorkflowService instance."""
     return request.app.state.agent_workflow_service  # type: ignore[no-any-return]
+
+
+def get_github_sync_service(request: Request) -> GitHubSyncService:
+    """Return the application-scoped GitHubSyncService instance."""
+    return request.app.state.github_sync_service  # type: ignore[no-any-return]

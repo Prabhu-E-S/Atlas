@@ -277,9 +277,13 @@ def build_default_tool_registry(
 
             gh_stmt = (
                 select(SourceRecord)
-                .where(SourceRecord.source_type.in_(("github", "github_issue", "github_pr")))
+                .where(
+                    SourceRecord.source_type.in_(
+                        ("github", "github_repo", "github_issue", "github_pr", "github_commit")
+                    )
+                )
                 .order_by(SourceRecord.observed_at.desc())
-                .limit(6)
+                .limit(10)
             )
             for gh in session.scalars(gh_stmt).all():
                 gh_ref = gh.uri or f"github://{gh.external_id}"
@@ -660,6 +664,10 @@ def build_default_tool_registry(
             handler=_read_communication_records_handler,
         )
     )
+
+    from app.harness.tools.github_tools import register_github_tools
+
+    register_github_tools(registry, db_manager)
 
     registry.freeze()
     return registry

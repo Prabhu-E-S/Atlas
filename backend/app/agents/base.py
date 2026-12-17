@@ -276,6 +276,7 @@ def _build_deterministic_output(
                         claim=(
                             f"GitHub source ({gh.get('source_type')}) "
                             f"'{gh.get('title') or gh.get('external_id')}' "
+                            f"[{gh.get('external_id')}] "
                             f"freshness={gh.get('freshness_status')}."
                         ),
                         evidence_refs=[g_ref] if g_ref else [],

@@ -438,6 +438,94 @@ export interface WorkflowStreamHandlers {
   onEvent?: (eventName: string, data: Record<string, unknown>) => void;
 }
 
+export interface GitHubStatusResponse {
+  connected: boolean;
+  status: "connected" | "disconnected" | "error" | "stale";
+  account_label?: string | null;
+  auth_mode: string;
+  credential_hint?: string | null;
+  credential_backend: string;
+  discovered_repo_count: number;
+  selected_repo_count: number;
+  synced_repo_count: number;
+  stale: boolean;
+  last_validated_at?: string | null;
+  last_synced_at?: string | null;
+  last_error?: string | null;
+  permissions_guidance: string[];
+}
+
+export interface GitHubRepositoryRecord {
+  id: string;
+  full_name: string;
+  repo_external_id: string;
+  html_url: string;
+  default_branch?: string | null;
+  description?: string | null;
+  is_private: boolean;
+  is_selected: boolean;
+  linked_project_id?: string | null;
+  linked_project_name?: string | null;
+  sync_cursor_updated_at?: string | null;
+  last_synced_at?: string | null;
+  last_sync_status: "idle" | "ok" | "stale" | "error";
+  last_error?: string | null;
+  open_issues_count: number;
+  open_prs_count: number;
+  recent_commits_count: number;
+}
+
+export interface GitHubRepositoryListResponse {
+  items: GitHubRepositoryRecord[];
+  total: number;
+  selected_count: number;
+}
+
+export interface GitHubSyncRunRecord {
+  id: string;
+  provider: string;
+  repository_full_name?: string | null;
+  status: "running" | "completed" | "partial" | "failed" | "rate_limited";
+  sync_mode: string;
+  items_fetched: number;
+  items_upserted: number;
+  items_skipped: number;
+  cursor_before?: string | null;
+  cursor_after?: string | null;
+  error_code?: string | null;
+  error_detail?: string | null;
+  started_at: string;
+  completed_at?: string | null;
+}
+
+export interface GitHubSyncRunListResponse {
+  items: GitHubSyncRunRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface GitHubSyncedObjectSummary {
+  object_type: string;
+  external_id: string;
+  repository_full_name: string;
+  title: string;
+  html_url?: string | null;
+  state?: string | null;
+  author?: string | null;
+  freshness_status: string;
+  provider_updated_at?: string | null;
+}
+
+export interface ProjectGitHubActivityResponse {
+  project_id: string;
+  repositories: GitHubRepositoryRecord[];
+  recent_items: GitHubSyncedObjectSummary[];
+  last_synced_at?: string | null;
+  stale: boolean;
+}
+
 export interface EvidenceReference {
   evidence_id: string;
   source_record_id: string;
@@ -615,7 +703,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   headers?: Record<string, string>;
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
 }
 
@@ -1451,4 +1539,115 @@ export async function streamChatMessage(
       }
     }
   }
+}
+
+export async function fetchGitHubStatus(
+  options: RequestOptions = {},
+): Promise<GitHubStatusResponse> {
+  const { data } = await requestJson<GitHubStatusResponse>(
+    "/api/v1/integrations/github/status",
+    options,
+  );
+  return data;
+}
+
+export async function connectGitHubToken(
+  personalAccessToken: string,
+  options: RequestOptions = {},
+): Promise<GitHubStatusResponse> {
+  const { data } = await requestJson<GitHubStatusResponse>(
+    "/api/v1/integrations/github/connect",
+    {
+      timeoutMs: 25000,
+      ...options,
+      method: "POST",
+      body: { personal_access_token: personalAccessToken },
+    },
+  );
+  return data;
+}
+
+export async function disconnectGitHub(
+  options: RequestOptions = {},
+): Promise<GitHubStatusResponse> {
+  const { data } = await requestJson<GitHubStatusResponse>(
+    "/api/v1/integrations/github/disconnect",
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+  return data;
+}
+
+export async function fetchGitHubRepositories(
+  params: { selectedOnly?: boolean } = {},
+  options: RequestOptions = {},
+): Promise<GitHubRepositoryListResponse> {
+  const q = params.selectedOnly ? "?selected_only=true" : "";
+  const { data } = await requestJson<GitHubRepositoryListResponse>(
+    `/api/v1/integrations/github/repositories${q}`,
+    options,
+  );
+  return data;
+}
+
+export async function saveGitHubRepositorySelection(
+  items: Array<{
+    repository_id: string;
+    is_selected: boolean;
+    linked_project_id?: string | null;
+    create_project_name?: string | null;
+  }>,
+  options: RequestOptions = {},
+): Promise<GitHubRepositoryListResponse> {
+  const { data } = await requestJson<GitHubRepositoryListResponse>(
+    "/api/v1/integrations/github/repositories/selection",
+    {
+      ...options,
+      method: "PUT",
+      body: { items },
+    },
+  );
+  return data;
+}
+
+export async function syncGitHubRepositories(
+  repositoryIds: string[] = [],
+  options: RequestOptions = {},
+): Promise<GitHubSyncRunRecord[]> {
+  const { data } = await requestJson<GitHubSyncRunRecord[]>(
+    "/api/v1/integrations/github/sync",
+    {
+      timeoutMs: 45000,
+      ...options,
+      method: "POST",
+      body: { repository_ids: repositoryIds },
+    },
+  );
+  return data;
+}
+
+export async function fetchGitHubSyncRuns(
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<GitHubSyncRunListResponse> {
+  const limit = params.limit ?? 15;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<GitHubSyncRunListResponse>(
+    `/api/v1/integrations/github/sync-runs?limit=${limit}&offset=${offset}`,
+    options,
+  );
+  return data;
+}
+
+export async function fetchProjectGitHubActivity(
+  projectId: string,
+  options: RequestOptions = {},
+): Promise<ProjectGitHubActivityResponse> {
+  const { data } = await requestJson<ProjectGitHubActivityResponse>(
+    `/api/v1/integrations/github/projects/${encodeURIComponent(projectId)}/activity`,
+    options,
+  );
+  return data;
 }

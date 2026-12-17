@@ -1369,4 +1369,343 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(screen.getByText("read_communication_records")).toBeInTheDocument();
     });
   });
+
+  it("renders GitHub read-only PAT settings, repo allow-list, sync, and project activity in Phase 10", async () => {
+    const phase10Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-10",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: { available: true, phase: "Phase 05", detail: "Ready" },
+        agent_harness: { available: true, phase: "Phase 07", detail: "10 tools ready" },
+        integrations: {
+          available: true,
+          phase: "Phase 10",
+          detail: "Read-only GitHub PAT integration ready.",
+        },
+      },
+    };
+
+    let ghConnected = false;
+    let repoSelected = false;
+    let syncDone = false;
+
+    const projItem: ProjectRecord = {
+      id: "proj-gh-1",
+      name: "ATLAS Core",
+      description: "Main repo",
+      status: "active",
+      review_status: "clear",
+      task_count: 1,
+      open_task_count: 1,
+      evidence: [],
+      created_at: "2026-12-18T00:00:00Z",
+      updated_at: "2026-12-18T00:00:00Z",
+    };
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase10Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/approvals/tools")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ tools: [], external_mutations_enabled: false }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/approvals/audit")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 10, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 15, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/connect") && init?.method === "POST") {
+        ghConnected = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              connected: true,
+              status: "connected",
+              account_label: "alice",
+              auth_mode: "fine_grained_pat",
+              credential_hint: "gith••••9876",
+              credential_backend: "windows_credential_manager",
+              discovered_repo_count: 1,
+              selected_repo_count: 0,
+              synced_repo_count: 0,
+              stale: false,
+              permissions_guidance: ["Read-only Contents, Issues, Pull requests, Metadata"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/repositories/selection") && init?.method === "PUT") {
+        repoSelected = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "repo-1",
+                  full_name: "alice/atlas",
+                  repo_external_id: "101",
+                  html_url: "https://github.com/alice/atlas",
+                  is_private: true,
+                  is_selected: true,
+                  linked_project_id: "proj-gh-1",
+                  linked_project_name: "ATLAS Core",
+                  last_sync_status: "idle",
+                  open_issues_count: 0,
+                  open_prs_count: 0,
+                  recent_commits_count: 0,
+                },
+              ],
+              total: 1,
+              selected_count: 1,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/sync") && init?.method === "POST") {
+        syncDone = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify([
+              {
+                id: "sync-1",
+                provider: "github",
+                repository_full_name: "alice/atlas",
+                status: "completed",
+                sync_mode: "initial",
+                items_fetched: 3,
+                items_upserted: 3,
+                items_skipped: 0,
+                started_at: "2026-12-18T00:05:00Z",
+                completed_at: "2026-12-18T00:05:01Z",
+              },
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/status")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              connected: ghConnected,
+              status: ghConnected ? "connected" : "disconnected",
+              account_label: ghConnected ? "alice" : null,
+              auth_mode: "fine_grained_pat",
+              credential_hint: ghConnected ? "gith••••9876" : null,
+              credential_backend: "windows_credential_manager",
+              discovered_repo_count: ghConnected ? 1 : 0,
+              selected_repo_count: repoSelected ? 1 : 0,
+              synced_repo_count: syncDone ? 1 : 0,
+              stale: false,
+              last_synced_at: syncDone ? "2026-12-18T00:05:01Z" : null,
+              permissions_guidance: ["Read-only Contents, Issues, Pull requests, Metadata"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/repositories")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: ghConnected
+                ? [
+                    {
+                      id: "repo-1",
+                      full_name: "alice/atlas",
+                      repo_external_id: "101",
+                      html_url: "https://github.com/alice/atlas",
+                      is_private: true,
+                      is_selected: repoSelected,
+                      linked_project_id: repoSelected ? "proj-gh-1" : null,
+                      linked_project_name: repoSelected ? "ATLAS Core" : null,
+                      last_sync_status: syncDone ? "ok" : "idle",
+                      open_issues_count: syncDone ? 2 : 0,
+                      open_prs_count: syncDone ? 1 : 0,
+                      recent_commits_count: syncDone ? 3 : 0,
+                    },
+                  ]
+                : [],
+              total: ghConnected ? 1 : 0,
+              selected_count: repoSelected ? 1 : 0,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/sync-runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: syncDone
+                ? [
+                    {
+                      id: "sync-1",
+                      provider: "github",
+                      repository_full_name: "alice/atlas",
+                      status: "completed",
+                      sync_mode: "initial",
+                      items_fetched: 3,
+                      items_upserted: 3,
+                      items_skipped: 0,
+                      started_at: "2026-12-18T00:05:00Z",
+                      completed_at: "2026-12-18T00:05:01Z",
+                    },
+                  ]
+                : [],
+              total: syncDone ? 1 : 0,
+              limit: 10,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/projects/proj-gh-1/activity")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              project_id: "proj-gh-1",
+              repositories: [
+                {
+                  id: "repo-1",
+                  full_name: "alice/atlas",
+                  repo_external_id: "101",
+                  html_url: "https://github.com/alice/atlas",
+                  is_private: true,
+                  is_selected: true,
+                  linked_project_id: "proj-gh-1",
+                  linked_project_name: "ATLAS Core",
+                  last_sync_status: "ok",
+                  last_synced_at: "2026-12-18T00:05:01Z",
+                  open_issues_count: 2,
+                  open_prs_count: 1,
+                  recent_commits_count: 3,
+                },
+              ],
+              recent_items: [
+                {
+                  object_type: "pull_request",
+                  external_id: "alice/atlas#pr-7",
+                  repository_full_name: "alice/atlas",
+                  title: "[alice/atlas PR #7] Implement read-only sync",
+                  html_url: "https://github.com/alice/atlas/pull/7",
+                  state: "open",
+                  author: "alice",
+                  freshness_status: "current",
+                },
+              ],
+              last_synced_at: "2026-12-18T00:05:01Z",
+              stale: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/projects/proj-gh-1/context")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              query: "project:ATLAS Core",
+              entities: [],
+              relationships: [],
+              evidence: [],
+              warnings: [],
+              generated_at: "2026-12-18T00:05:01Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [projItem], total: 1, limit: 40, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 5, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("GitHub integration")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("GitHub fine-grained PAT"), {
+      target: { value: "github_pat_test_secret_9876" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Connect GitHub/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("alice/atlas")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Project link for alice/atlas"), {
+      target: { value: "proj-gh-1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Selection/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Sync Selected/i })).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Sync Selected/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("GitHub sync history")).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Projects/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Linked GitHub activity")).toBeInTheDocument();
+      expect(
+        screen.getByText("[alice/atlas PR #7] Implement read-only sync"),
+      ).toBeInTheDocument();
+    });
+  });
 });
