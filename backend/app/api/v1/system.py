@@ -1,0 +1,124 @@
+"""System status and capability state endpoints (non-sensitive)."""
+
+from datetime import UTC, datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
+
+from app.core.config import Settings, get_settings
+from app.core.errors import resolve_request_id
+
+router = APIRouter(prefix="/system", tags=["system"])
+
+
+class ServiceReachability(BaseModel):
+    """Status summary for a local ATLAS runtime dependency."""
+
+    status: Literal["reachable", "unavailable", "not_configured"]
+    detail: str
+
+
+class CapabilityState(BaseModel):
+    """Availability status of an ATLAS capability area."""
+
+    available: bool
+    phase: str
+    detail: str
+
+
+class SystemStatusResponse(BaseModel):
+    """Safe system overview exposed to the React dashboard shell."""
+
+    status: Literal["ok", "degraded"]
+    request_id: str
+    app_name: str
+    version: str
+    environment: str
+    phase: str
+    server_time: datetime
+    services: dict[str, ServiceReachability]
+    capabilities: dict[str, CapabilityState]
+
+
+@router.get("/status", response_model=SystemStatusResponse)
+def get_system_status(
+    request: Request,
+    settings: Settings = Depends(get_settings),  # noqa: B008
+) -> SystemStatusResponse:
+    """Return application version, local service reachability, and capability state.
+
+    Never exposes environment variables, filesystem paths, database URLs, or credentials.
+    """
+    request_id = resolve_request_id(request)
+
+    services = {
+        "backend_api": ServiceReachability(
+            status="reachable",
+            detail="Local FastAPI application is serving /api/v1 requests.",
+        ),
+        "ollama": ServiceReachability(
+            status="not_configured",
+            detail="Local Ollama inference connects in Phase 03.",
+        ),
+        "database": ServiceReachability(
+            status="not_configured",
+            detail="PostgreSQL persistence connects in Phase 04.",
+        ),
+    }
+
+    capabilities = {
+        "system_status": CapabilityState(
+            available=True,
+            phase="Phase 02",
+            detail="Versioned API boundary and system observability active.",
+        ),
+        "chat": CapabilityState(
+            available=False,
+            phase="Phase 03",
+            detail="Local Ollama chat streaming connects in Phase 03.",
+        ),
+        "conversations": CapabilityState(
+            available=False,
+            phase="Phase 04",
+            detail="PostgreSQL conversation persistence connects in Phase 04.",
+        ),
+        "context_engine": CapabilityState(
+            available=False,
+            phase="Phase 05",
+            detail="Structured projects, tasks, and provenance connect in Phase 05.",
+        ),
+        "documents_rag": CapabilityState(
+            available=False,
+            phase="Phase 06",
+            detail="Local document parsing and retrieval connect in Phase 06.",
+        ),
+        "agent_harness": CapabilityState(
+            available=False,
+            phase="Phase 07",
+            detail="Tool registry, permissions, and approvals connect in Phase 07.",
+        ),
+        "workflows": CapabilityState(
+            available=False,
+            phase="Phase 08",
+            detail="LangGraph workflow orchestration connects in Phase 08.",
+        ),
+        "integrations": CapabilityState(
+            available=False,
+            phase="Phases 10-11",
+            detail="Read-only GitHub, Gmail, and Calendar sync connect in Phases 10-11.",
+        ),
+    }
+
+    return SystemStatusResponse(
+        status="ok",
+        request_id=request_id,
+        app_name=settings.app_name,
+        version=settings.app_version,
+        environment=settings.app_env,
+        phase=settings.app_phase,
+        server_time=datetime.now(UTC),
+        services=services,
+        capabilities=capabilities,
+    )
+

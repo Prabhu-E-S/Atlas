@@ -3,7 +3,8 @@
 **ATLAS** is a zero-cost, local-first personal intelligence workspace built for Windows.
 
 ## Current Status
-- **Phase 01 (Development environment and repository foundation):** Implemented on branch `dev-prabhu` — minimal FastAPI health service (`/health/live`, `/health/ready`) and minimal Vite + React TypeScript shell with backend status indicator.
+- **Phase 01 (Development environment and repository foundation):** Completed on branch `dev-prabhu`.
+- **Phase 02 (Application shell: frontend and backend):** Implemented — versioned `/api/v1/system/status` route, standardized error envelope, single typed frontend API client (`frontend/src/services/api.ts`), and responsive 9-route dark-mode dashboard shell with live status, loading/error/retry states, and honest unimplemented views.
 
 ## Prerequisites (Windows)
 - Python 3.12 (`py -3.12`)

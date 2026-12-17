@@ -11,7 +11,12 @@
 
 ## Operating Commands (PowerShell)
 - **Start both backend & frontend:** `.\scripts\dev.ps1`
-- **Run verification suite:** `.\scripts\check.ps1`
+- **Run full verification suite (pytest, ruff, vitest, tsc, vite build):** `.\scripts\check.ps1`
+- **Frontend unit tests only:**
+  ```powershell
+  cd frontend
+  npm test
+  ```
 - **Backend tests only:**
   ```powershell
   cd backend

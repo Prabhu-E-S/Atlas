@@ -12,13 +12,13 @@ if (-not (Test-Path $VenvPython)) {
     Write-Error "Backend virtual environment not found at $VenvPython."
 }
 
-Write-Host "=== [1/4] Backend tests (pytest) ==="
+Write-Host "=== [1/5] Backend tests (pytest) ==="
 Push-Location $BackendDir
 try {
     & $VenvPython -m pytest -v
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    Write-Host "`n=== [2/4] Backend lint (ruff) ==="
+    Write-Host "`n=== [2/5] Backend lint (ruff) ==="
     & $VenvRuff check .
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
@@ -26,13 +26,17 @@ finally {
     Pop-Location
 }
 
-Write-Host "`n=== [3/4] Frontend typecheck (tsc) ==="
+Write-Host "`n=== [3/5] Frontend tests (vitest) ==="
 Push-Location $FrontendDir
 try {
+    npm test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "`n=== [4/5] Frontend typecheck (tsc) ==="
     npx tsc --noEmit
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    Write-Host "`n=== [4/4] Frontend build (vite) ==="
+    Write-Host "`n=== [5/5] Frontend build (vite) ==="
     npm run build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
@@ -40,5 +44,5 @@ finally {
     Pop-Location
 }
 
-Write-Host "`nAll Phase 01 checks passed."
+Write-Host "`nAll checks passed."
 
