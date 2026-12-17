@@ -3,6 +3,9 @@
 from fastapi import Request
 
 from app.database.engine import DatabaseManager
+from app.documents.document_service import DocumentService
+from app.documents.embedding_service import EmbeddingService
+from app.documents.retrieval_service import RetrievalService
 from app.memory.context_service import ContextService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -26,3 +29,18 @@ def get_conversation_service(request: Request) -> ConversationService:
 def get_context_service(request: Request) -> ContextService:
     """Return the application-scoped ContextService instance."""
     return request.app.state.context_service  # type: ignore[no-any-return]
+
+
+def get_embedding_service(request: Request) -> EmbeddingService:
+    """Return the application-scoped EmbeddingService instance."""
+    return request.app.state.embedding_service  # type: ignore[no-any-return]
+
+
+def get_retrieval_service(request: Request) -> RetrievalService:
+    """Return the application-scoped RetrievalService instance."""
+    return request.app.state.retrieval_service  # type: ignore[no-any-return]
+
+
+def get_document_service(request: Request) -> DocumentService:
+    """Return the application-scoped DocumentService instance."""
+    return request.app.state.document_service  # type: ignore[no-any-return]

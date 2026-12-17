@@ -201,7 +201,10 @@ class ModelService:
             raise ModelBusyError()
 
     def _validate_and_build_messages(
-        self, payload: ChatRequest
+        self,
+        payload: ChatRequest,
+        *,
+        system_prompt_override: str | None = None,
     ) -> tuple[str, list[dict[str, str]], int]:
         self.validate_input(payload)
 
@@ -212,7 +215,10 @@ class ModelService:
         )
 
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": _BASELINE_SYSTEM_PROMPT},
+            {
+                "role": "system",
+                "content": system_prompt_override or _BASELINE_SYSTEM_PROMPT,
+            },
         ]
         for turn in payload.history:
             messages.append({"role": turn.role, "content": turn.content})
@@ -261,9 +267,18 @@ class ModelService:
             health=health,
         )
 
-    async def generate(self, *, request_id: str, payload: ChatRequest) -> ChatResponse:
+    async def generate(
+        self,
+        *,
+        request_id: str,
+        payload: ChatRequest,
+        system_prompt_override: str | None = None,
+    ) -> ChatResponse:
         """Run non-streaming chat completion with single-slot concurrency control."""
-        conversation_id, messages, max_tokens = self._validate_and_build_messages(payload)
+        conversation_id, messages, max_tokens = self._validate_and_build_messages(
+            payload,
+            system_prompt_override=system_prompt_override,
+        )
         slot = self._acquire_slot()
         started_at = time.perf_counter()
 
@@ -289,10 +304,17 @@ class ModelService:
             slot.release()
 
     def prepare_stream(
-        self, *, request_id: str, payload: ChatRequest
+        self,
+        *,
+        request_id: str,
+        payload: ChatRequest,
+        system_prompt_override: str | None = None,
     ) -> tuple[str, list[dict[str, str]], int, GenerationSlot]:
         """Validate request and acquire the single generation slot before opening SSE."""
-        conversation_id, messages, max_tokens = self._validate_and_build_messages(payload)
+        conversation_id, messages, max_tokens = self._validate_and_build_messages(
+            payload,
+            system_prompt_override=system_prompt_override,
+        )
         slot = self._acquire_slot()
         return conversation_id, messages, max_tokens, slot
 
@@ -307,6 +329,7 @@ class ModelService:
         slot: GenerationSlot,
         is_disconnected: callable | None = None,  # type: ignore[valid-type]
         outcome: StreamOutcome | None = None,
+        extra_end_fields: dict[str, object] | None = None,
     ) -> AsyncIterator[str]:
         """Yield formatted SSE events and guarantee concurrency slot release."""
         started_at = time.perf_counter()
@@ -352,17 +375,18 @@ class ModelService:
                 outcome.completion_tokens = completion_tokens
                 outcome.duration_ms = duration_ms
 
-            yield format_sse_event(
-                "message_end",
-                {
-                    "request_id": request_id,
-                    "conversation_id": conversation_id,
-                    "model": self._provider.model_name,
-                    "finish_reason": finish_reason,
-                    "completion_tokens": completion_tokens,
-                    "duration_ms": duration_ms,
-                },
-            )
+            end_payload: dict[str, object] = {
+                "request_id": request_id,
+                "conversation_id": conversation_id,
+                "model": self._provider.model_name,
+                "finish_reason": finish_reason,
+                "completion_tokens": completion_tokens,
+                "duration_ms": duration_ms,
+            }
+            if extra_end_fields:
+                end_payload.update(extra_end_fields)
+
+            yield format_sse_event("message_end", end_payload)
         except AtlasAPIError as exc:
             if outcome is not None:
                 outcome.errored = True

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-05"
+    app_phase: str = "phase-06"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
@@ -27,18 +27,21 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     frontend_origin: str = "http://127.0.0.1:5173"
 
-    # Local Ollama inference settings (Phase 03)
+    # Local Ollama inference settings (Phase 03 & Phase 06 embeddings)
     ollama_base_url: str | None = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b-instruct"
+    ollama_embed_model: str = "nomic-embed-text"
     ollama_timeout_seconds: float = Field(default=120.0, ge=5.0, le=300.0)
     ollama_connect_timeout_seconds: float = Field(default=5.0, ge=1.0, le=30.0)
     model_max_input_chars: int = Field(default=8000, ge=100, le=32000)
     model_max_output_tokens: int = Field(default=512, ge=32, le=2048)
     model_max_concurrent_requests: int = Field(default=1, ge=1, le=2)
 
-    # Optional service configurations deferred to later phases (Phase 04+)
+    # Local PostgreSQL & document storage settings (Phase 04 & Phase 06)
     database_url: str | None = None
     data_dir: Path = Path("D:/Projects/Atlas/data")
+    document_max_file_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
+    document_import_roots: str = ""
 
 
 @lru_cache

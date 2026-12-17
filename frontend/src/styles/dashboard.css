@@ -1463,6 +1463,79 @@ button {
   gap: 6px;
 }
 
+/* Phase 06 Research, Citations & Chunk Preview */
+.atlas-research-query-form {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 8px;
+}
+
+.atlas-research-query-form input,
+.atlas-research-query-form select {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.atlas-synthesis-box {
+  background-color: var(--bg-inset);
+  border: 1px solid var(--accent-warm);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.atlas-synthesis-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.atlas-citation-excerpt {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.atlas-chunk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.atlas-chunk-content {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.52;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.atlas-chunk-highlight {
+  border-color: var(--accent-green-primary);
+}
+
+.atlas-chat-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 /* Flat Neutral Skeleton Placeholder (no gradient shimmer) */
 .atlas-skeleton {
   height: 16px;

@@ -6,9 +6,16 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from app.api.deps import get_conversation_service, get_model_service
+from app.api.deps import (
+    get_conversation_service,
+    get_model_service,
+    get_retrieval_service,
+)
 from app.core.errors import DatabaseUnavailableError, resolve_request_id
+from app.documents.document_service import build_rag_system_prompt
+from app.documents.retrieval_service import RetrievalService
 from app.schemas.chat import ChatRequest, ChatResponse, ProviderCapabilityRecord
+from app.schemas.documents import DocumentCitation
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService, StreamOutcome
 
@@ -29,6 +36,7 @@ async def post_chat(
     request: Request,
     model_service: ModelService = Depends(get_model_service),  # noqa: B008
     conversation_service: ConversationService = Depends(get_conversation_service),  # noqa: B008
+    retrieval_service: RetrievalService = Depends(get_retrieval_service),  # noqa: B008
 ) -> ChatResponse | StreamingResponse:
     """Persist user turn, stream or complete model output, and persist assistant turn."""
     request_id = resolve_request_id(request)
@@ -48,6 +56,20 @@ async def post_chat(
 
     effective_payload = payload
     persisted_conv_id: str | None = None
+    citations: list[DocumentCitation] = []
+    system_prompt_override: str | None = None
+
+    if payload.use_documents:
+        search_res = await retrieval_service.search(
+            query=payload.content,
+            limit=4,
+            project_id=payload.document_project_id,
+            document_ids=payload.document_ids,
+        )
+        citations = search_res.matches
+        system_prompt_override = build_rag_system_prompt(citations)
+
+    serialized_citations = [c.model_dump(mode="json") for c in citations]
 
     if use_persistence:
         persisted_conv_id, db_history = conversation_service.prepare_chat_turn(
@@ -63,6 +85,7 @@ async def post_chat(
             response = await model_service.generate(
                 request_id=request_id,
                 payload=effective_payload,
+                system_prompt_override=system_prompt_override,
             )
         except Exception as exc:
             if use_persistence and persisted_conv_id is not None:
@@ -74,27 +97,37 @@ async def post_chat(
                 )
             raise
 
+        if citations:
+            response = response.model_copy(update={"citations": citations})
+
         if use_persistence and persisted_conv_id is not None:
+            meta: dict[str, Any] = {
+                "model": response.model,
+                "finish_reason": response.finish_reason,
+                "completion_tokens": response.completion_tokens,
+                "duration_ms": response.duration_ms,
+            }
+            if serialized_citations:
+                meta["citations"] = serialized_citations
             conversation_service.record_assistant_turn(
                 conversation_id=persisted_conv_id,
                 content=response.content,
                 status="completed",
-                metadata={
-                    "model": response.model,
-                    "finish_reason": response.finish_reason,
-                    "completion_tokens": response.completion_tokens,
-                    "duration_ms": response.duration_ms,
-                },
+                metadata=meta,
             )
         return response
 
     conversation_id, messages, max_tokens, slot = model_service.prepare_stream(
         request_id=request_id,
         payload=effective_payload,
+        system_prompt_override=system_prompt_override,
     )
     outcome = StreamOutcome(chunks=[])
 
     async def tracked_sse_stream() -> AsyncIterator[str]:
+        extra_end: dict[str, object] | None = (
+            {"citations": serialized_citations} if serialized_citations else None
+        )
         event_stream = model_service.stream_events(
             request_id=request_id,
             conversation_id=conversation_id,
@@ -104,6 +137,7 @@ async def post_chat(
             slot=slot,
             is_disconnected=request.is_disconnected,
             outcome=outcome,
+            extra_end_fields=extra_end,
         )
         try:
             async for sse_frame in event_stream:
@@ -117,17 +151,19 @@ async def post_chat(
 
             if use_persistence and persisted_conv_id is not None:
                 if outcome.completed:
-                    meta: dict[str, Any] = {
+                    meta_end: dict[str, Any] = {
                         "model": model_service.model_name,
                         "finish_reason": outcome.finish_reason,
                         "completion_tokens": outcome.completion_tokens,
                         "duration_ms": outcome.duration_ms,
                     }
+                    if serialized_citations:
+                        meta_end["citations"] = serialized_citations
                     conversation_service.record_assistant_turn(
                         conversation_id=persisted_conv_id,
                         content=outcome.text,
                         status="completed",
-                        metadata=meta,
+                        metadata=meta_end,
                     )
                 elif outcome.text.strip():
                     partial_status = "error" if outcome.errored else "incomplete"

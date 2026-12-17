@@ -599,4 +599,302 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(screen.getByText("User request Phase 05")).toBeInTheDocument();
     });
   });
+
+  it("renders Research library, hybrid search, cited synthesis, and Ask ATLAS RAG citations", async () => {
+    const encoder = new TextEncoder();
+    const phase6Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-06",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: {
+          available: true,
+          phase: "Phase 05",
+          detail: "Context ready",
+        },
+        documents_rag: {
+          available: true,
+          phase: "Phase 06",
+          detail: "Local embedding model 'nomic-embed-text' ready (vector store: local_exact_scan).",
+        },
+      },
+    };
+
+    const sampleCitation = {
+      citation_label: "Source 1",
+      document_id: "doc-1",
+      document_title: "Release Plan",
+      original_filename: "release_plan.pdf",
+      file_extension: ".pdf",
+      document_version_id: "ver-1",
+      chunk_id: "chk-2",
+      chunk_index: 1,
+      source_location: "Page 2 • Para 1",
+      page_number: 2,
+      heading: null,
+      paragraph_index: 1,
+      excerpt: "Quarterly review milestone is Friday at 15:00.",
+      score: 0.91,
+      semantic_score: 0.94,
+      lexical_score: 0.82,
+    };
+
+    const sampleDocSummary = {
+      id: "doc-1",
+      title: "Release Plan",
+      original_filename: "release_plan.pdf",
+      file_extension: ".pdf",
+      mime_type: "application/pdf",
+      project_id: null,
+      project_name: null,
+      source_record_id: "src-doc-1",
+      status: "active",
+      current_version_id: "ver-1",
+      version_number: 1,
+      extraction_status: "parsed",
+      embedding_status: "indexed",
+      page_count: 2,
+      chunk_count: 2,
+      file_size_bytes: 2048,
+      content_hash: "abc123",
+      embedding_model: "nomic-embed-text",
+      embedding_dimension: 768,
+      vector_backend: "local_exact_scan",
+      imported_at: "2026-12-17T12:00:00Z",
+      created_at: "2026-12-17T12:00:00Z",
+      updated_at: "2026-12-17T12:00:00Z",
+    };
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase6Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 30, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 5, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/documents/capabilities")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              schema_ready: true,
+              embedding_status: "reachable",
+              embedding_provider: "ollama",
+              embedding_model: "nomic-embed-text",
+              embedding_model_installed: true,
+              vector_backend: "local_exact_scan",
+              supported_formats: [".docx", ".md", ".markdown", ".pdf", ".txt"],
+              max_file_bytes: 10485760,
+              detail: "Ready",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/documents/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              query: "Friday review",
+              search_mode: "hybrid",
+              vector_backend: "local_exact_scan",
+              embedding_model: "nomic-embed-text",
+              embedding_dimension: 768,
+              total_candidates: 2,
+              warning: null,
+              matches: [sampleCitation],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/documents/ask")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              question: "When is the review?",
+              synthesis: "The quarterly review is Friday at 15:00 [Source 1].",
+              model: "qwen3:4b-instruct",
+              duration_ms: 400,
+              search_mode: "hybrid",
+              vector_backend: "local_exact_scan",
+              citations: [sampleCitation],
+              warning: null,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/documents/doc-1")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              document: sampleDocSummary,
+              versions: [],
+              chunks: [
+                {
+                  chunk_id: "chk-2",
+                  chunk_index: 1,
+                  content: "Quarterly review milestone is Friday at 15:00.",
+                  page_number: 2,
+                  heading: null,
+                  paragraph_index: 1,
+                  source_location: "Page 2 • Para 1",
+                  has_embedding: true,
+                  embedding_model: "nomic-embed-text",
+                  embedding_dimension: 768,
+                  is_stale: false,
+                },
+              ],
+              total_chunks: 1,
+              limit: 50,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/documents")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [sampleDocSummary],
+              total: 1,
+              limit: 30,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/chat/capabilities")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(SAMPLE_CAPABILITIES), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/conversations")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 20, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/chat")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { use_documents?: boolean };
+        const endEvent = {
+          request_id: "rag-1",
+          conversation_id: "c-rag-1",
+          model: "qwen3:4b-instruct",
+          finish_reason: "stop",
+          completion_tokens: 8,
+          duration_ms: 210,
+          citations: body.use_documents ? [sampleCitation] : [],
+        };
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                `event: message_start\ndata: {"request_id":"rag-1","conversation_id":"c-rag-1","model":"qwen3:4b-instruct"}\n\nevent: token\ndata: {"text":"Friday [Source 1]."}\n\nevent: message_end\ndata: ${JSON.stringify(endEvent)}\n\n`,
+              ),
+            );
+            controller.close();
+          },
+        });
+        return Promise.resolve(
+          new Response(stream, {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Research/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("nomic-embed-text • local_exact_scan")).toBeInTheDocument();
+      expect(
+        screen.getByText("Quarterly review milestone is Friday at 15:00."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Search documents query"), {
+      target: { value: "Friday review" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("mode: hybrid")).toBeInTheDocument();
+      expect(screen.getByText("Source 1")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Ask with Citations/i }));
+    fireEvent.change(screen.getByLabelText("Search documents query"), {
+      target: { value: "When is the review?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Ask ATLAS$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("generated synthesis")).toBeInTheDocument();
+      expect(
+        screen.getByText("The quarterly review is Friday at 15:00 [Source 1]."),
+      ).toBeInTheDocument();
+    });
+
+    // Switch to Ask ATLAS, toggle Use Documents on, and verify citations render under reply
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Ask ATLAS/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Use Documents/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Use Documents/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Message input/i }), {
+      target: { value: "When is the review?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Friday [Source 1].")).toBeInTheDocument();
+      expect(screen.getByLabelText("Cited sources")).toHaveTextContent(
+        "[Source 1] Release Plan • Page 2 • Para 1",
+      );
+    });
+  });
 });

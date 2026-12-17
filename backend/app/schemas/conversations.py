@@ -15,6 +15,7 @@ class DatabaseHealthStatus(BaseModel):
     status: Literal["reachable", "unavailable", "not_configured"]
     schema_ready: bool
     context_schema_ready: bool = False
+    documents_schema_ready: bool = False
     detail: str
 
 

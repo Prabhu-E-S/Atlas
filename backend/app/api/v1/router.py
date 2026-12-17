@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import chat, context, conversations, projects, system, tasks
+from app.api.v1 import chat, context, conversations, documents, projects, system, tasks
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(system.router)
@@ -11,4 +11,5 @@ api_v1_router.include_router(conversations.router)
 api_v1_router.include_router(projects.router)
 api_v1_router.include_router(tasks.router)
 api_v1_router.include_router(context.router)
+api_v1_router.include_router(documents.router)
 

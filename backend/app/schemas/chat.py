@@ -1,8 +1,11 @@
 """Pydantic schemas for local chat inference, streaming events, and capabilities."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.documents import DocumentCitation
 
 
 class ChatHistoryMessage(BaseModel):
@@ -33,6 +36,9 @@ class ChatRequest(BaseModel):
     history: list[ChatHistoryMessage] = Field(default_factory=list, max_length=16)
     options: ChatOptions = Field(default_factory=ChatOptions)
     stream: bool = True
+    use_documents: bool = False
+    document_project_id: UUID | None = None
+    document_ids: list[UUID] = Field(default_factory=list, max_length=20)
 
     @field_validator("content")
     @classmethod
@@ -54,6 +60,7 @@ class ChatResponse(BaseModel):
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     duration_ms: int
+    citations: list[DocumentCitation] = Field(default_factory=list)
 
 
 class ModelHealthStatus(BaseModel):

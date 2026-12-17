@@ -82,6 +82,9 @@ export interface ChatRequestPayload {
     temperature?: number;
   };
   stream?: boolean;
+  use_documents?: boolean;
+  document_project_id?: string;
+  document_ids?: string[];
 }
 
 export interface ChatStartEvent {
@@ -101,6 +104,7 @@ export interface ChatEndEvent {
   finish_reason: "stop" | "length";
   completion_tokens: number | null;
   duration_ms: number;
+  citations?: DocumentCitation[];
 }
 
 export interface ChatStreamHandlers {
@@ -137,6 +141,7 @@ export interface PersistedMessageRecord {
     model?: string;
     duration_ms?: number;
     completion_tokens?: number | null;
+    citations?: DocumentCitation[];
   } | null;
 }
 
@@ -147,6 +152,139 @@ export interface ConversationDetailResponse {
   limit: number;
   offset: number;
   has_more: boolean;
+}
+
+export interface DeleteDecisionResponse {
+  deleted: boolean;
+}
+
+export interface DocumentCapabilityStatus {
+  schema_ready: boolean;
+  embedding_status: "reachable" | "unavailable" | "not_configured";
+  embedding_provider: string;
+  embedding_model: string;
+  embedding_model_installed: boolean;
+  vector_backend: "local_exact_scan" | "pgvector";
+  supported_formats: string[];
+  max_file_bytes: number;
+  detail: string;
+}
+
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  original_filename: string;
+  file_extension: string;
+  mime_type: string;
+  project_id?: string | null;
+  project_name?: string | null;
+  source_record_id?: string | null;
+  status: "active" | "archived";
+  current_version_id?: string | null;
+  version_number: number;
+  extraction_status: string;
+  embedding_status: string;
+  page_count?: number | null;
+  chunk_count: number;
+  file_size_bytes: number;
+  content_hash?: string | null;
+  embedding_model?: string | null;
+  embedding_dimension?: number | null;
+  vector_backend?: string | null;
+  imported_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentListResponse {
+  items: DocumentSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface DocumentChunkPreview {
+  chunk_id: string;
+  chunk_index: number;
+  content: string;
+  page_number?: number | null;
+  heading?: string | null;
+  paragraph_index?: number | null;
+  source_location: string;
+  has_embedding: boolean;
+  embedding_model?: string | null;
+  embedding_dimension?: number | null;
+  is_stale: boolean;
+}
+
+export interface DocumentVersionSummary {
+  id: string;
+  version_number: number;
+  content_hash: string;
+  file_size_bytes: number;
+  extraction_status: string;
+  parse_error?: string | null;
+  embedding_status: string;
+  page_count?: number | null;
+  is_current: boolean;
+  imported_at: string;
+}
+
+export interface DocumentDetailResponse {
+  document: DocumentSummary;
+  versions: DocumentVersionSummary[];
+  chunks: DocumentChunkPreview[];
+  total_chunks: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface DocumentCitation {
+  citation_label: string;
+  document_id: string;
+  document_title: string;
+  original_filename: string;
+  file_extension: string;
+  document_version_id: string;
+  chunk_id: string;
+  chunk_index: number;
+  source_location: string;
+  page_number?: number | null;
+  heading?: string | null;
+  paragraph_index?: number | null;
+  excerpt: string;
+  score: number;
+  semantic_score: number;
+  lexical_score: number;
+}
+
+export interface DocumentSearchResponse {
+  query: string;
+  search_mode: "hybrid" | "lexical_only";
+  vector_backend: "local_exact_scan" | "pgvector";
+  embedding_model?: string | null;
+  embedding_dimension?: number | null;
+  total_candidates: number;
+  warning?: string | null;
+  matches: DocumentCitation[];
+}
+
+export interface DocumentAskResponse {
+  question: string;
+  synthesis: string;
+  model: string;
+  duration_ms: number;
+  search_mode: "hybrid" | "lexical_only";
+  vector_backend: "local_exact_scan" | "pgvector";
+  citations: DocumentCitation[];
+  warning?: string | null;
+}
+
+export interface DeleteDocumentResponse {
+  deleted: boolean;
+  document_id: string;
 }
 
 export interface EvidenceReference {
@@ -392,8 +530,10 @@ async function requestJson<T>(
       Accept: "application/json",
       ...options.headers,
     };
-    let encodedBody: string | undefined;
-    if (options.body !== undefined) {
+    let encodedBody: BodyInit | undefined;
+    if (options.body instanceof FormData) {
+      encodedBody = options.body;
+    } else if (options.body !== undefined) {
       headers["Content-Type"] = "application/json";
       encodedBody = JSON.stringify(options.body);
     }
@@ -605,6 +745,165 @@ export async function createDecision(
   const { data } = await requestJson<EntityReference>(
     "/api/v1/context/decisions",
     {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function fetchDocumentCapabilities(
+  options: RequestOptions = {},
+): Promise<DocumentCapabilityStatus> {
+  const { data } = await requestJson<DocumentCapabilityStatus>(
+    "/api/v1/documents/capabilities",
+    options,
+  );
+  return data;
+}
+
+export async function fetchDocuments(
+  params: { project_id?: string; limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<DocumentListResponse> {
+  const q = new URLSearchParams();
+  if (params.project_id) q.set("project_id", params.project_id);
+  q.set("limit", String(params.limit ?? 30));
+  q.set("offset", String(params.offset ?? 0));
+  const { data } = await requestJson<DocumentListResponse>(
+    `/api/v1/documents?${q.toString()}`,
+    options,
+  );
+  return data;
+}
+
+export async function uploadDocument(
+  payload: {
+    file: File;
+    title?: string;
+    project_id?: string;
+    document_id?: string;
+  },
+  options: RequestOptions = {},
+): Promise<DocumentDetailResponse> {
+  const form = new FormData();
+  form.append("file", payload.file);
+  if (payload.title) form.append("title", payload.title);
+  if (payload.project_id) form.append("project_id", payload.project_id);
+  if (payload.document_id) form.append("document_id", payload.document_id);
+
+  const { data } = await requestJson<DocumentDetailResponse>(
+    "/api/v1/documents/upload",
+    {
+      timeoutMs: 120000,
+      ...options,
+      method: "POST",
+      body: form,
+    },
+  );
+  return data;
+}
+
+export async function importLocalPath(
+  payload: {
+    file_path: string;
+    title?: string;
+    project_id?: string;
+    document_id?: string;
+  },
+  options: RequestOptions = {},
+): Promise<DocumentDetailResponse> {
+  const { data } = await requestJson<DocumentDetailResponse>(
+    "/api/v1/documents/import-path",
+    {
+      timeoutMs: 120000,
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function fetchDocumentDetail(
+  documentId: string,
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<DocumentDetailResponse> {
+  const limit = params.limit ?? 50;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<DocumentDetailResponse>(
+    `/api/v1/documents/${encodeURIComponent(documentId)}?limit=${limit}&offset=${offset}`,
+    options,
+  );
+  return data;
+}
+
+export async function reindexDocument(
+  documentId: string,
+  options: RequestOptions = {},
+): Promise<DocumentDetailResponse> {
+  const { data } = await requestJson<DocumentDetailResponse>(
+    `/api/v1/documents/${encodeURIComponent(documentId)}/reindex`,
+    {
+      timeoutMs: 120000,
+      ...options,
+      method: "POST",
+    },
+  );
+  return data;
+}
+
+export async function deleteDocument(
+  documentId: string,
+  options: RequestOptions = {},
+): Promise<DeleteDocumentResponse> {
+  const { data } = await requestJson<DeleteDocumentResponse>(
+    `/api/v1/documents/${encodeURIComponent(documentId)}`,
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+  return data;
+}
+
+export async function searchDocuments(
+  payload: {
+    query: string;
+    limit?: number;
+    project_id?: string;
+    document_ids?: string[];
+    file_types?: string[];
+  },
+  options: RequestOptions = {},
+): Promise<DocumentSearchResponse> {
+  const { data } = await requestJson<DocumentSearchResponse>(
+    "/api/v1/documents/search",
+    {
+      timeoutMs: 30000,
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function askDocuments(
+  payload: {
+    question: string;
+    limit?: number;
+    project_id?: string;
+    document_ids?: string[];
+  },
+  options: RequestOptions = {},
+): Promise<DocumentAskResponse> {
+  const { data } = await requestJson<DocumentAskResponse>(
+    "/api/v1/documents/ask",
+    {
+      timeoutMs: DEFAULT_CHAT_TIMEOUT_MS,
       ...options,
       method: "POST",
       body: payload,

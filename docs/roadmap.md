@@ -7,7 +7,7 @@
 | 03 | Local AI inference | Completed |
 | 04 | Database and persistent conversations | Completed |
 | 05 | Structured context engine and provenance | Implemented (verified locally, uncommitted on `dev-prabhu`) |
-| 06 | Document ingestion and retrieval-augmented generation | Pending |
+| 06 | Document ingestion and retrieval-augmented generation | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 07 | ATLAS agent harness | Pending |
 | 08 | LangGraph orchestration | Pending |
 | 09 | Specialized agents | Pending |

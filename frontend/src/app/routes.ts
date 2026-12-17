@@ -82,7 +82,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Research",
     group: "WORKSPACE",
     phase: "Phase 06",
-    implemented: false,
+    implemented: true,
     summary: "Local document imports, passage search, and source previews.",
   },
   {

@@ -6,8 +6,8 @@
 - **Git:** `2.52.0.windows.1`
 - **Python (Backend venv):** `3.12.10` via `py -3.12` (system default `python` is `3.14.0`; backend explicitly uses `3.12.10`)
 - **Node.js / npm:** `v24.15.0` / `11.12.1`
-- **PostgreSQL:** `PostgreSQL Server 18` installed (`C:\Program Files\PostgreSQL\18`), service `postgresql-x64-18` running on port `5432` (`pg_isready` confirmed connections on `127.0.0.1:5432`; note `postgresql.conf` currently listens on `0.0.0.0`/`::` — set `listen_addresses = 'localhost'` to restrict strictly to loopback)
-- **Ollama:** `0.40.23` running at `http://127.0.0.1:11434` with `qwen3:4b-instruct` (`Q4_K_M`, 2.5 GB disk, ~3.2 GB RAM on CPU; ~5.4–6.7 tok/s, ~27s cold load)
+- **PostgreSQL:** `PostgreSQL Server 18` installed (`C:\Program Files\PostgreSQL\18`), service `postgresql-x64-18` running on port `5432` (`pg_isready` confirmed connections on `127.0.0.1:5432`; note `postgresql.conf` currently listens on `0.0.0.0`/`::` — set `listen_addresses = 'localhost'` to restrict strictly to loopback; `pg_trgm` available, `pgvector` not installed so ATLAS uses documented `local_exact_scan` vector fallback)
+- **Ollama:** `0.40.23` running at `http://127.0.0.1:11434` with `qwen3:4b-instruct` (`Q4_K_M`, 2.5 GB disk, ~3.2 GB RAM on CPU; ~5.4–6.7 tok/s, ~27s cold load) and `nomic-embed-text` (274 MB, `768`-dim embeddings via `/api/embed`)
 
 ## PostgreSQL Setup, Migrations & Backup (Phase 04)
 1. **Create dedicated local role & database** (run in `psql` as your PostgreSQL superuser; choose a strong local password and never commit it):

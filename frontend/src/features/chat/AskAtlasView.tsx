@@ -1,4 +1,5 @@
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
+import { BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
 import { Cpu } from "@phosphor-icons/react/dist/icons/Cpu";
 import { PaperPlaneRight } from "@phosphor-icons/react/dist/icons/PaperPlaneRight";
 import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
@@ -14,6 +15,7 @@ import {
   streamChatMessage,
   type ChatHistoryItem,
   type ConversationSummary,
+  type DocumentCitation,
   type ProviderCapabilityRecord,
 } from "../../services/api";
 
@@ -25,6 +27,7 @@ interface TranscriptMessage {
   model?: string;
   durationMs?: number;
   tokens?: number | null;
+  citations?: DocumentCitation[];
 }
 
 const MAX_INPUT_CHARS = 8000;
@@ -50,6 +53,7 @@ export function AskAtlasView() {
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [useDocuments, setUseDocuments] = useState(false);
   const [draft, setDraft] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -137,6 +141,7 @@ export function AskAtlasView() {
           model: m.metadata?.model,
           durationMs: m.metadata?.duration_ms,
           tokens: m.metadata?.completion_tokens,
+          citations: m.metadata?.citations,
         })),
       );
     } catch (err) {
@@ -228,6 +233,7 @@ export function AskAtlasView() {
           conversation_id: conversationId,
           content: text,
           history,
+          use_documents: useDocuments,
         },
         {
           onStart: (ev) => {
@@ -258,6 +264,7 @@ export function AskAtlasView() {
                       model: ev.model,
                       durationMs: ev.duration_ms,
                       tokens: ev.completion_tokens,
+                      citations: ev.citations,
                     }
                   : m,
               ),
@@ -550,6 +557,19 @@ export function AskAtlasView() {
                     {msg.content ||
                       (msg.status === "streaming" ? "Thinking..." : "")}
                   </div>
+                  {msg.citations && msg.citations.length > 0 && (
+                    <div
+                      className="atlas-chat-citations"
+                      aria-label="Cited sources"
+                    >
+                      {msg.citations.map((cit) => (
+                        <span key={cit.chunk_id} className="atlas-tag green">
+                          [{cit.citation_label}] {cit.document_title} •{" "}
+                          {cit.source_location}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </article>
               ))
             )}
@@ -581,9 +601,24 @@ export function AskAtlasView() {
             />
 
             <div className="atlas-chat-composer-bar">
-              <span className="atlas-tag-muted">
-                {draft.length} / {MAX_INPUT_CHARS}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button
+                  type="button"
+                  aria-pressed={useDocuments}
+                  className={`atlas-btn ${
+                    useDocuments ? "atlas-btn-light" : "atlas-btn-elevated"
+                  }`}
+                  style={{ padding: "5px 11px", fontSize: "0.75rem" }}
+                  onClick={() => setUseDocuments((prev) => !prev)}
+                  disabled={isStreaming}
+                >
+                  <BookOpen size={13} weight="bold" />
+                  {useDocuments ? "Documents: On" : "Use Documents"}
+                </button>
+                <span className="atlas-tag-muted">
+                  {draft.length} / {MAX_INPUT_CHARS}
+                </span>
+              </div>
 
               <div className="atlas-topbar-actions">
                 {isStreaming ? (

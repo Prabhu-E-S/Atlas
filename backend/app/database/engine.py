@@ -144,6 +144,7 @@ class DatabaseManager:
                 status="unavailable",
                 schema_ready=False,
                 context_schema_ready=False,
+                documents_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -158,28 +159,37 @@ class DatabaseManager:
             "relationships",
             "evidence_links",
         } <= tables
+        has_documents_schema = {
+            "documents",
+            "document_versions",
+            "document_chunks",
+            "chunk_embeddings",
+        } <= tables
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
                 status="unavailable",
                 schema_ready=False,
                 context_schema_ready=False,
+                documents_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
                 ),
             )
 
-        detail = (
-            "Local PostgreSQL is connected and schemas are ready."
-            if has_context_schema
-            else "PostgreSQL connected (conversations ready; run alembic upgrade head)."
-        )
+        if has_context_schema and has_documents_schema:
+            detail = "Local PostgreSQL is connected and schemas are ready."
+        elif has_context_schema:
+            detail = "PostgreSQL connected (context ready; run alembic upgrade head for documents)."
+        else:
+            detail = "PostgreSQL connected (conversations ready; run alembic upgrade head)."
 
         return DatabaseHealthStatus(
             status="reachable",
             schema_ready=True,
             context_schema_ready=has_context_schema,
+            documents_schema_ready=has_documents_schema,
             detail=detail,
         )
 

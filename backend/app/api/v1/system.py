@@ -6,9 +6,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from app.api.deps import get_conversation_service, get_model_service
+from app.api.deps import (
+    get_conversation_service,
+    get_embedding_service,
+    get_model_service,
+)
 from app.core.config import Settings, get_settings
 from app.core.errors import resolve_request_id
+from app.documents.embedding_service import EmbeddingService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
 
@@ -50,6 +55,7 @@ async def get_system_status(
     settings: Settings = Depends(get_settings),  # noqa: B008
     model_service: ModelService = Depends(get_model_service),  # noqa: B008
     conversation_service: ConversationService = Depends(get_conversation_service),  # noqa: B008
+    embedding_service: EmbeddingService = Depends(get_embedding_service),  # noqa: B008
 ) -> SystemStatusResponse:
     """Return application version, local service reachability, and capability state.
 
@@ -57,6 +63,7 @@ async def get_system_status(
     """
     request_id = resolve_request_id(request)
     ollama_health = await model_service.health()
+    emb_health = await embedding_service.health()
     db_health = conversation_service.health()
 
     overall_status: Literal["ok", "degraded"] = (
@@ -110,9 +117,13 @@ async def get_system_status(
             ),
         ),
         "documents_rag": CapabilityState(
-            available=False,
+            available=(db_health.status == "reachable" and db_health.documents_schema_ready),
             phase="Phase 06",
-            detail="Local document parsing and retrieval connect in Phase 06.",
+            detail=(
+                f"Local documents ready ({emb_health.detail})"
+                if (db_health.status == "reachable" and db_health.documents_schema_ready)
+                else db_health.detail
+            ),
         ),
         "agent_harness": CapabilityState(
             available=False,

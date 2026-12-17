@@ -10,6 +10,7 @@ import { Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
 import { useEffect, useState } from "react";
 import { useRouter } from "../../app/router";
 import {
+  fetchDocuments,
   fetchProjects,
   fetchTasks,
   type TaskRecord,
@@ -37,31 +38,49 @@ export function OverviewDashboard() {
   const { loadStatus, data, error, refresh } = useSystemStatus();
   const [projectCount, setProjectCount] = useState<number>(0);
   const [taskCount, setTaskCount] = useState<number>(0);
+  const [documentCount, setDocumentCount] = useState<number>(0);
   const [recentTasks, setRecentTasks] = useState<TaskRecord[]>([]);
 
   const contextReady = Boolean(data?.capabilities.context_engine?.available);
+  const documentsReady = Boolean(data?.capabilities.documents_rag?.available);
 
   useEffect(() => {
-    if (!contextReady) {
+    const controller = new AbortController();
+    const calls: Array<Promise<unknown>> = [];
+
+    if (contextReady) {
+      calls.push(
+        fetchProjects({ limit: 1, offset: 0 }, { signal: controller.signal })
+          .then((res) => setProjectCount(res.total))
+          .catch(() => undefined),
+        fetchTasks({ limit: 5, offset: 0 }, { signal: controller.signal })
+          .then((res) => {
+            setTaskCount(res.total);
+            setRecentTasks(res.items);
+          })
+          .catch(() => undefined),
+      );
+    } else {
       setProjectCount(0);
       setTaskCount(0);
       setRecentTasks([]);
-      return;
     }
-    const controller = new AbortController();
-    void Promise.all([
-      fetchProjects({ limit: 1, offset: 0 }, { signal: controller.signal })
-        .then((res) => setProjectCount(res.total))
-        .catch(() => undefined),
-      fetchTasks({ limit: 5, offset: 0 }, { signal: controller.signal })
-        .then((res) => {
-          setTaskCount(res.total);
-          setRecentTasks(res.items);
-        })
-        .catch(() => undefined),
-    ]);
+
+    if (documentsReady) {
+      calls.push(
+        fetchDocuments({ limit: 1, offset: 0 }, { signal: controller.signal })
+          .then((res) => setDocumentCount(res.total))
+          .catch(() => undefined),
+      );
+    } else {
+      setDocumentCount(0);
+    }
+
+    if (calls.length > 0) {
+      void Promise.all(calls);
+    }
     return () => controller.abort();
-  }, [contextReady]);
+  }, [contextReady, documentsReady]);
 
   const capabilities = data ? Object.entries(data.capabilities) : [];
   const activeCount = capabilities.filter(([, cap]) => cap.available).length;
@@ -177,7 +196,7 @@ export function OverviewDashboard() {
               </span>
               <div>
                 <div className="atlas-kpi-value-row">
-                  <span className="atlas-kpi-value">0</span>
+                  <span className="atlas-kpi-value">{documentCount}</span>
                   <span className="atlas-kpi-unit">sources</span>
                 </div>
                 <p className="atlas-kpi-label">Indexed</p>
@@ -230,10 +249,13 @@ export function OverviewDashboard() {
               <div className="atlas-briefing-summary-box">
                 <div>
                   <div className="atlas-briefing-big">
-                    0<span>items</span>
+                    {documentCount}
+                    <span>items</span>
                   </div>
                   <p className="atlas-briefing-caption">
-                    No sources synced yet
+                    {documentCount > 0
+                      ? `${documentCount} local documents indexed`
+                      : "No sources synced yet"}
                   </p>
                 </div>
                 <span className="atlas-pill-badge">Local workspace</span>
