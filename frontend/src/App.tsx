@@ -1,5 +1,6 @@
 import { AppShell } from "./app/AppShell";
 import { RouterProvider, useRouter } from "./app/router";
+import { ActivityView } from "./features/activity/ActivityView";
 import { AskAtlasView } from "./features/chat/AskAtlasView";
 import { NotImplementedView } from "./features/placeholders/NotImplementedView";
 import { ProjectsView } from "./features/projects/ProjectsView";
@@ -26,6 +27,9 @@ function ActiveRouteView() {
   }
   if (currentRoute.id === "research") {
     return <ResearchView />;
+  }
+  if (currentRoute.id === "activity") {
+    return <ActivityView />;
   }
   if (currentRoute.id === "settings") {
     return <SettingsSystemView />;

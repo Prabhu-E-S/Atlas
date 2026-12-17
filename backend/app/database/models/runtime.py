@@ -139,3 +139,47 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )
+
+
+class AgentRun(Base):
+    """Durable workflow run ledger mapped to LangGraph checkpoint thread_id."""
+
+    __tablename__ = "agent_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('running', 'paused_approval', 'completed', 'failed', 'rejected')",
+            name="status_valid",
+        ),
+        Index("ix_agent_runs_status_started", "status", "started_at"),
+        Index("ix_agent_runs_conversation", "conversation_id", "started_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    request_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    conversation_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    graph_thread_id: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
+    user_request: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    selected_agent: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="running")
+    pending_approval_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("approvals.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    plan_summary: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    workflow_events: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    final_response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    step_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )

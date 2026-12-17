@@ -142,9 +142,13 @@ async def get_system_status(
             ),
         ),
         "workflows": CapabilityState(
-            available=False,
+            available=(db_health.status == "reachable" and db_health.workflows_schema_ready),
             phase="Phase 08",
-            detail="LangGraph workflow orchestration connects in Phase 08.",
+            detail=(
+                "LangGraph workflow orchestration, checkpointing, and interrupts active."
+                if (db_health.status == "reachable" and db_health.workflows_schema_ready)
+                else db_health.detail
+            ),
         ),
         "integrations": CapabilityState(
             available=False,

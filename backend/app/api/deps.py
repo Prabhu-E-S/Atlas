@@ -10,6 +10,7 @@ from app.harness.approval_service import ApprovalService
 from app.harness.executor import ToolExecutionService
 from app.harness.registry import ToolRegistry
 from app.memory.context_service import ContextService
+from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
 
@@ -62,3 +63,8 @@ def get_approval_service(request: Request) -> ApprovalService:
 def get_tool_execution_service(request: Request) -> ToolExecutionService:
     """Return the application-scoped ToolExecutionService instance."""
     return request.app.state.tool_execution_service  # type: ignore[no-any-return]
+
+
+def get_agent_workflow_service(request: Request) -> AgentWorkflowService:
+    """Return the application-scoped AgentWorkflowService instance."""
+    return request.app.state.agent_workflow_service  # type: ignore[no-any-return]

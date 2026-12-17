@@ -146,6 +146,7 @@ class DatabaseManager:
                 context_schema_ready=False,
                 documents_schema_ready=False,
                 harness_schema_ready=False,
+                workflows_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -171,6 +172,7 @@ class DatabaseManager:
             "tool_executions",
             "audit_events",
         } <= tables
+        has_workflows_schema = {"agent_runs"} <= tables
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -179,14 +181,24 @@ class DatabaseManager:
                 context_schema_ready=False,
                 documents_schema_ready=False,
                 harness_schema_ready=False,
+                workflows_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
                 ),
             )
 
-        if has_context_schema and has_documents_schema and has_harness_schema:
+        if (
+            has_context_schema
+            and has_documents_schema
+            and has_harness_schema
+            and has_workflows_schema
+        ):
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif has_context_schema and has_documents_schema and has_harness_schema:
+            detail = (
+                "PostgreSQL connected (harness ready; run alembic upgrade head for workflows)."
+            )
         elif has_context_schema and has_documents_schema:
             detail = (
                 "PostgreSQL connected (documents ready; run alembic upgrade head for harness)."
@@ -202,6 +214,7 @@ class DatabaseManager:
             context_schema_ready=has_context_schema,
             documents_schema_ready=has_documents_schema,
             harness_schema_ready=has_harness_schema,
+            workflows_schema_ready=has_workflows_schema,
             detail=detail,
         )
 

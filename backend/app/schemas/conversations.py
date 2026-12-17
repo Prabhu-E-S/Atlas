@@ -17,6 +17,7 @@ class DatabaseHealthStatus(BaseModel):
     context_schema_ready: bool = False
     documents_schema_ready: bool = False
     harness_schema_ready: bool = False
+    workflows_schema_ready: bool = False
     detail: str
 
 

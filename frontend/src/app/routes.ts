@@ -91,7 +91,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Activity",
     group: "SYSTEM",
     phase: "Phase 08",
-    implemented: false,
+    implemented: true,
     summary: "Workflow timeline, sync runs, tool executions, and approvals.",
   },
   {

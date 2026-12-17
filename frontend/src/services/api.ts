@@ -351,6 +351,52 @@ export interface AuditListResponse {
   has_more: boolean;
 }
 
+export type WorkflowRunStatus =
+  | "running"
+  | "paused_approval"
+  | "completed"
+  | "failed"
+  | "rejected";
+
+export interface WorkflowEventEntry {
+  event_type: string;
+  node: string;
+  detail: string;
+  timestamp: string;
+}
+
+export interface AgentRunRecord {
+  id: string;
+  request_id: string;
+  conversation_id?: string | null;
+  graph_thread_id: string;
+  user_request: string;
+  intent?: string | null;
+  selected_agent?: string | null;
+  status: WorkflowRunStatus;
+  pending_approval_id?: string | null;
+  plan_summary: string[];
+  workflow_events: WorkflowEventEntry[];
+  final_response?: string | null;
+  error_code?: string | null;
+  step_count: number;
+  started_at: string;
+  completed_at?: string | null;
+  updated_at: string;
+}
+
+export interface AgentRunListResponse {
+  items: AgentRunRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface WorkflowStreamHandlers {
+  onEvent?: (eventName: string, data: Record<string, unknown>) => void;
+}
+
 export interface EvidenceReference {
   evidence_id: string;
   source_record_id: string;
@@ -1044,6 +1090,170 @@ export async function fetchHarnessAudit(
     options,
   );
   return data;
+}
+
+export async function fetchWorkflowRuns(
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<AgentRunListResponse> {
+  const limit = params.limit ?? 25;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<AgentRunListResponse>(
+    `/api/v1/workflows/runs?limit=${limit}&offset=${offset}`,
+    options,
+  );
+  return data;
+}
+
+export async function startWorkflowRun(
+  payload: { user_request: string; conversation_id?: string },
+  options: RequestOptions = {},
+): Promise<AgentRunRecord> {
+  const { data } = await requestJson<AgentRunRecord>("/api/v1/workflows/runs", {
+    timeoutMs: DEFAULT_CHAT_TIMEOUT_MS,
+    ...options,
+    method: "POST",
+    body: { ...payload, stream: false },
+  });
+  return data;
+}
+
+export async function resumeWorkflowRun(
+  runId: string,
+  payload: { decision: "approved" | "rejected"; note?: string },
+  options: RequestOptions = {},
+): Promise<AgentRunRecord> {
+  const { data } = await requestJson<AgentRunRecord>(
+    `/api/v1/workflows/runs/${encodeURIComponent(runId)}/resume`,
+    {
+      timeoutMs: DEFAULT_CHAT_TIMEOUT_MS,
+      ...options,
+      method: "POST",
+      body: { ...payload, stream: false },
+    },
+  );
+  return data;
+}
+
+export async function streamWorkflowRun(
+  payload: { user_request: string; conversation_id?: string },
+  handlers: WorkflowStreamHandlers,
+  options: RequestOptions = {},
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort();
+  };
+
+  if (options.signal) {
+    if (options.signal.aborted) {
+      throw new ApiClientError({
+        code: "request_aborted",
+        message: "Workflow stream cancelled.",
+        isAborted: true,
+      });
+    }
+    options.signal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/api/v1/workflows/runs`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        ...options.headers,
+      },
+      body: JSON.stringify({ ...payload, stream: true }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw await parseErrorResponse(response);
+    }
+    if (!response.body) {
+      throw new ApiClientError({
+        code: "empty_stream",
+        message: "Backend did not return workflow stream.",
+      });
+    }
+
+    reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    const dispatchBlock = (rawBlock: string) => {
+      const normalized = rawBlock.replace(/\r\n/g, "\n").trim();
+      if (!normalized) return;
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of normalized.split("\n")) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice("event:".length).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice("data:".length).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const parsed = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+      handlers.onEvent?.(eventName, parsed);
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let sep = buffer.indexOf("\n\n");
+      while (sep !== -1) {
+        dispatchBlock(buffer.slice(0, sep));
+        buffer = buffer.slice(sep + 2);
+        sep = buffer.indexOf("\n\n");
+      }
+    }
+    buffer += decoder.decode().replace(/\r\n/g, "\n");
+    if (buffer.trim()) dispatchBlock(buffer);
+  } catch (err) {
+    if (err instanceof ApiClientError) throw err;
+    if (timedOut) {
+      throw new ApiClientError({
+        code: "request_timeout",
+        message: `Workflow timed out after ${Math.round(timeoutMs / 1000)}s.`,
+        isTimeout: true,
+      });
+    }
+    if (isAbortError(err)) {
+      throw new ApiClientError({
+        code: "request_aborted",
+        message: "Workflow stream cancelled.",
+        isAborted: true,
+      });
+    }
+    throw new ApiClientError({
+      code: "backend_unreachable",
+      message: "Unable to reach ATLAS workflow endpoint.",
+      isNetworkError: true,
+    });
+  } finally {
+    window.clearTimeout(timer);
+    if (options.signal) {
+      options.signal.removeEventListener("abort", onExternalAbort);
+    }
+    if (reader) {
+      try {
+        await reader.cancel();
+      } catch {
+        // Closed
+      }
+    }
+  }
 }
 
 export async function streamChatMessage(

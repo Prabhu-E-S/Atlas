@@ -20,8 +20,11 @@ from app.harness.approval_service import ApprovalService
 from app.harness.executor import ToolExecutionService
 from app.harness.registry import ToolRegistry, build_default_tool_registry
 from app.memory.context_service import ContextService
+from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
+from app.workflows.checkpointer import WorkflowCheckpointerManager
+from app.workflows.nodes import WorkflowDependencies
 
 logger = logging.getLogger("atlas.app")
 
@@ -56,6 +59,7 @@ def create_app(
     db_manager: DatabaseManager | None = None,
     embedding_service: EmbeddingService | None = None,
     tool_registry: ToolRegistry | None = None,
+    checkpointer_manager: WorkflowCheckpointerManager | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
@@ -76,6 +80,7 @@ def create_app(
         try:
             yield
         finally:
+            app.state.agent_workflow_service.dispose()
             app.state.db_manager.dispose()
 
     application = FastAPI(
@@ -109,13 +114,30 @@ def create_app(
     resolved_registry = tool_registry or build_default_tool_registry(managed_db)
     resolved_registry.freeze()
     approval_service = ApprovalService(managed_db)
-    application.state.tool_registry = resolved_registry
-    application.state.approval_service = approval_service
-    application.state.tool_execution_service = ToolExecutionService(
+    tool_executor = ToolExecutionService(
         settings=cfg,
         db_manager=managed_db,
         registry=resolved_registry,
         approval_service=approval_service,
+    )
+    application.state.tool_registry = resolved_registry
+    application.state.approval_service = approval_service
+    application.state.tool_execution_service = tool_executor
+
+    workflow_deps = WorkflowDependencies(
+        settings=cfg,
+        db_manager=managed_db,
+        model_service=application.state.model_service,
+        conversation_service=application.state.conversation_service,
+        context_service=application.state.context_service,
+        retrieval_service=retrieval,
+        tool_registry=resolved_registry,
+        tool_executor=tool_executor,
+    )
+    application.state.agent_workflow_service = AgentWorkflowService(
+        deps=workflow_deps,
+        approval_service=approval_service,
+        checkpointer_manager=checkpointer_manager,
     )
 
     @application.middleware("http")

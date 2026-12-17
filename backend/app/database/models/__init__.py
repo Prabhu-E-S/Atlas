@@ -18,12 +18,14 @@ from app.database.models.knowledge import (
     Task,
 )
 from app.database.models.runtime import (
+    AgentRun,
     ApprovalRequest,
     AuditEvent,
     ToolExecution,
 )
 
 __all__ = [
+    "AgentRun",
     "ApprovalRequest",
     "AuditEvent",
     "CalendarEvent",

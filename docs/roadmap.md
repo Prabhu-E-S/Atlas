@@ -9,7 +9,7 @@
 | 05 | Structured context engine and provenance | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 06 | Document ingestion and retrieval-augmented generation | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 07 | ATLAS agent harness | Implemented (verified locally, uncommitted on `dev-prabhu`) |
-| 08 | LangGraph orchestration | Pending |
+| 08 | LangGraph orchestration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 09 | Specialized agents | Pending |
 | 10 | GitHub integration | Pending |
 | 11 | Gmail and Google Calendar integration | Pending |

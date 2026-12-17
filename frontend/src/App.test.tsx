@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type {
+  AgentRunRecord,
   ContextPackage,
   EvidenceReference,
   ProjectRecord,
@@ -1048,6 +1049,174 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
     await waitFor(() => {
       expect(screen.getByText("Approval Queue (0 pending)")).toBeInTheDocument();
       expect(screen.getByText("approved")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Activity workflow runs, streams SSE workflow events, and resumes paused approval", async () => {
+    const encoder = new TextEncoder();
+    const phase8Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-08",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        workflows: {
+          available: true,
+          phase: "Phase 08",
+          detail: "LangGraph workflow orchestration ready.",
+        },
+      },
+    };
+
+    const pausedRun: AgentRunRecord = {
+      id: "run-paused-1",
+      request_id: "req-wf-1",
+      conversation_id: null,
+      graph_thread_id: "thread-paused-1",
+      user_request: "Save meeting note",
+      intent: "action_request",
+      selected_agent: "action_runner",
+      status: "paused_approval",
+      pending_approval_id: "appr-wf-1",
+      plan_summary: ["Gate local write", "Compose response"],
+      workflow_events: [
+        {
+          event_type: "workflow_paused",
+          node: "prepare_approval",
+          detail: "Workflow paused at human approval gate.",
+          timestamp: "2026-12-17T12:00:00Z",
+        },
+      ],
+      final_response: null,
+      error_code: null,
+      step_count: 5,
+      started_at: "2026-12-17T12:00:00Z",
+      completed_at: null,
+      updated_at: "2026-12-17T12:00:00Z",
+    };
+
+    const completedStreamRun: AgentRunRecord = {
+      id: "run-stream-2",
+      request_id: "req-wf-2",
+      conversation_id: null,
+      graph_thread_id: "thread-stream-2",
+      user_request: "Check workspace overview",
+      intent: "workspace_read",
+      selected_agent: "workspace_reader",
+      status: "completed",
+      pending_approval_id: null,
+      plan_summary: ["Call get_workspace_overview", "Summarize"],
+      workflow_events: [
+        {
+          event_type: "tool_completed",
+          node: "run_read_tool",
+          detail: "Tool 'get_workspace_overview' finished with status 'success'.",
+          timestamp: "2026-12-17T12:01:00Z",
+        },
+      ],
+      final_response: "Workspace counts look clean.",
+      error_code: null,
+      step_count: 6,
+      started_at: "2026-12-17T12:01:00Z",
+      completed_at: "2026-12-17T12:01:02Z",
+      updated_at: "2026-12-17T12:01:02Z",
+    };
+
+    const runsList: AgentRunRecord[] = [pausedRun];
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase8Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/workflows/runs/run-paused-1/resume") && init?.method === "POST") {
+        runsList[0] = {
+          ...pausedRun,
+          status: "completed",
+          final_response: "Meeting note saved after approval.",
+          completed_at: "2026-12-17T12:00:30Z",
+        };
+        return Promise.resolve(
+          new Response(JSON.stringify(runsList[0]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/workflows/runs") && init?.method === "POST") {
+        runsList.unshift(completedStreamRun);
+        const sse = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                'event: workflow_started\ndata: {"run_id":"run-stream-2","graph_thread_id":"thread-stream-2"}\n\nevent: tool_started\ndata: {"run_id":"run-stream-2","node":"run_read_tool","detail":"Running get_workspace_overview"}\n\nevent: workflow_completed\ndata: {"run_id":"run-stream-2","status":"completed"}\n\n',
+              ),
+            );
+            controller.close();
+          },
+        });
+        return Promise.resolve(
+          new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
+        );
+      }
+      if (url.includes("/api/v1/workflows/runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: runsList,
+              total: runsList.length,
+              limit: 25,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Activity/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Workflow Paused for Human Approval"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Approve & Resume/i }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Approve & Resume/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Meeting note saved after approval."),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Workflow prompt"), {
+      target: { value: "Check workspace overview" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Run Workflow/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Live workflow stream")).toBeInTheDocument();
+      expect(screen.getByText("Workspace counts look clean.")).toBeInTheDocument();
     });
   });
 });
