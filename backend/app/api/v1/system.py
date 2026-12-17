@@ -6,9 +6,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from app.api.deps import get_model_service
+from app.api.deps import get_conversation_service, get_model_service
 from app.core.config import Settings, get_settings
 from app.core.errors import resolve_request_id
+from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -48,6 +49,7 @@ async def get_system_status(
     request: Request,
     settings: Settings = Depends(get_settings),  # noqa: B008
     model_service: ModelService = Depends(get_model_service),  # noqa: B008
+    conversation_service: ConversationService = Depends(get_conversation_service),  # noqa: B008
 ) -> SystemStatusResponse:
     """Return application version, local service reachability, and capability state.
 
@@ -55,9 +57,16 @@ async def get_system_status(
     """
     request_id = resolve_request_id(request)
     ollama_health = await model_service.health()
+    db_health = conversation_service.health()
 
     overall_status: Literal["ok", "degraded"] = (
-        "degraded" if ollama_health.status == "unavailable" else "ok"
+        "degraded"
+        if (
+            ollama_health.status == "unavailable"
+            or db_health.status == "unavailable"
+            or (db_health.status == "reachable" and not db_health.schema_ready)
+        )
+        else "ok"
     )
 
     services = {
@@ -70,8 +79,8 @@ async def get_system_status(
             detail=ollama_health.detail,
         ),
         "database": ServiceReachability(
-            status="not_configured",
-            detail="PostgreSQL persistence connects in Phase 04.",
+            status=db_health.status,
+            detail=db_health.detail,
         ),
     }
 
@@ -87,9 +96,9 @@ async def get_system_status(
             detail=ollama_health.detail,
         ),
         "conversations": CapabilityState(
-            available=False,
+            available=(db_health.status == "reachable" and db_health.schema_ready),
             phase="Phase 04",
-            detail="PostgreSQL conversation persistence connects in Phase 04.",
+            detail=db_health.detail,
         ),
         "context_engine": CapabilityState(
             available=False,

@@ -6,8 +6,34 @@
 - **Git:** `2.52.0.windows.1`
 - **Python (Backend venv):** `3.12.10` via `py -3.12` (system default `python` is `3.14.0`; backend explicitly uses `3.12.10`)
 - **Node.js / npm:** `v24.15.0` / `11.12.1`
-- **PostgreSQL:** `PostgreSQL Server 18` installed (`C:\Program Files\PostgreSQL\18`), service `postgresql-x64-18` running (`psql` not on default `PATH`; DB schema deferred to Phase 04)
+- **PostgreSQL:** `PostgreSQL Server 18` installed (`C:\Program Files\PostgreSQL\18`), service `postgresql-x64-18` running on port `5432` (`pg_isready` confirmed connections on `127.0.0.1:5432`; note `postgresql.conf` currently listens on `0.0.0.0`/`::` — set `listen_addresses = 'localhost'` to restrict strictly to loopback)
 - **Ollama:** `0.40.23` running at `http://127.0.0.1:11434` with `qwen3:4b-instruct` (`Q4_K_M`, 2.5 GB disk, ~3.2 GB RAM on CPU; ~5.4–6.7 tok/s, ~27s cold load)
+
+## PostgreSQL Setup, Migrations & Backup (Phase 04)
+1. **Create dedicated local role & database** (run in `psql` as your PostgreSQL superuser; choose a strong local password and never commit it):
+   ```sql
+   CREATE ROLE atlas WITH LOGIN PASSWORD '<CHOOSE_LOCAL_PASSWORD>';
+   CREATE DATABASE atlas OWNER atlas;
+   REVOKE ALL ON DATABASE atlas FROM PUBLIC;
+   ```
+   *(Optional loopback hardening in `C:\Program Files\PostgreSQL\18\data\postgresql.conf`: set `listen_addresses = 'localhost'` and restart service `postgresql-x64-18`.)*
+2. **Configure `.env`** (copy `.env.example` to `.env` and update `DATABASE_URL`):
+   ```ini
+   DATABASE_URL=postgresql+psycopg://atlas:<CHOOSE_LOCAL_PASSWORD>@127.0.0.1:5432/atlas
+   ```
+3. **Run Alembic migrations:**
+   ```powershell
+   cd backend
+   .\.venv\Scripts\alembic.exe upgrade head
+   ```
+4. **Backup & Restore:**
+   ```powershell
+   # Backup to gitignored data/backups/
+   .\scripts\backup.ps1
+
+   # Restore into a clean local database
+   & "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" --clean --if-exists --no-owner --dbname="postgresql://atlas:<PASSWORD>@127.0.0.1:5432/atlas" "D:\Projects\Atlas\data\backups\atlas_backup_<TIMESTAMP>.dump"
+   ```
 
 ## Operating Commands (PowerShell)
 - **Start both backend & frontend:** `.\scripts\dev.ps1`

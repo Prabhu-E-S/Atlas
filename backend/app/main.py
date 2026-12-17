@@ -1,5 +1,8 @@
-"""FastAPI application factory, health routes, and versioned /api/v1 mounting."""
+"""FastAPI application factory, lifespan DB check, health routes, and /api/v1 mounting."""
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response
@@ -9,7 +12,11 @@ from pydantic import BaseModel
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers, resolve_request_id
+from app.database.engine import DatabaseManager
+from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
+
+logger = logging.getLogger("atlas.app")
 
 
 class LiveHealthResponse(BaseModel):
@@ -39,21 +46,43 @@ class ReadyHealthResponse(BaseModel):
 def create_app(
     settings: Settings | None = None,
     model_service: ModelService | None = None,
+    db_manager: DatabaseManager | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
+
+    managed_db = db_manager or DatabaseManager(
+        database_url=cfg.database_url,
+        allow_sqlite=(cfg.app_env == "test"),
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        db_health = app.state.db_manager.check_health()
+        logger.info(
+            "Startup database check: status=%s schema_ready=%s",
+            db_health.status,
+            db_health.schema_ready,
+        )
+        try:
+            yield
+        finally:
+            app.state.db_manager.dispose()
 
     application = FastAPI(
         title=cfg.app_name,
         version=cfg.app_version,
         docs_url="/docs" if cfg.app_env != "local" else None,
         redoc_url=None,
+        lifespan=lifespan,
     )
 
     if settings is not None:
         application.dependency_overrides[get_settings] = lambda: cfg
 
     application.state.model_service = model_service or ModelService.from_settings(cfg)
+    application.state.db_manager = managed_db
+    application.state.conversation_service = ConversationService(managed_db)
 
     @application.middleware("http")
     async def attach_request_id(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
@@ -86,8 +115,17 @@ def create_app(
     async def health_ready(request: Request) -> ReadyHealthResponse:
         """Report service readiness without crashing when optional services fail."""
         svc: ModelService = request.app.state.model_service
+        db: DatabaseManager = request.app.state.db_manager
+
         ollama_health = await svc.health()
-        overall = "degraded" if ollama_health.status == "unavailable" else "ready"
+        db_health = db.check_health()
+
+        is_degraded = (
+            ollama_health.status == "unavailable"
+            or db_health.status == "unavailable"
+            or (db_health.status == "reachable" and not db_health.schema_ready)
+        )
+        overall = "degraded" if is_degraded else "ready"
 
         return ReadyHealthResponse(
             status=overall,
@@ -95,8 +133,8 @@ def create_app(
             version=cfg.app_version,
             dependencies={
                 "database": DependencyStatus(
-                    status="not_configured",
-                    detail="Database integration is scheduled for Phase 04.",
+                    status=db_health.status,
+                    detail=db_health.detail,
                 ),
                 "ollama": DependencyStatus(
                     status=ollama_health.status,

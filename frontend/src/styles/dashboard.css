@@ -364,6 +364,70 @@ button {
 }
 
 /* Ask ATLAS Chat Workspace */
+.atlas-chat-workspace {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.atlas-chat-history-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 520px;
+  max-height: 70dvh;
+}
+
+.atlas-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.atlas-history-item {
+  width: 100%;
+  text-align: left;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.atlas-history-item:hover {
+  background-color: var(--bg-inset);
+}
+
+.atlas-history-item.active {
+  background-color: var(--bg-inset);
+  border-color: var(--border-strong);
+}
+
+.atlas-history-item:focus-visible {
+  outline: 2px solid var(--accent-green-primary);
+  outline-offset: 2px;
+}
+
+.atlas-history-title {
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .atlas-chat-shell {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -373,6 +437,16 @@ button {
   flex-direction: column;
   gap: 14px;
   min-height: 520px;
+}
+
+@media (max-width: 920px) {
+  .atlas-chat-workspace {
+    grid-template-columns: 1fr;
+  }
+  .atlas-chat-history-panel {
+    min-height: auto;
+    max-height: 240px;
+  }
 }
 
 .atlas-chat-transcript {

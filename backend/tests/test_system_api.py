@@ -10,8 +10,10 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings
 from app.core.errors import AtlasAPIError
+from app.database.engine import DatabaseManager
 from app.integrations.ollama.client import OllamaClient
 from app.main import create_app
+from app.schemas.conversations import DatabaseHealthStatus
 from app.services.model_service import ModelService, OllamaModelProvider
 
 
@@ -46,11 +48,23 @@ def _mock_model_service(settings: Settings, *, reachable: bool = False) -> Model
     return ModelService(settings=settings, provider=provider)
 
 
+class _ReadyDBManager(DatabaseManager):
+    def __init__(self) -> None:
+        super().__init__(database_url=None)
+
+    def check_health(self) -> DatabaseHealthStatus:
+        return DatabaseHealthStatus(
+            status="reachable",
+            schema_ready=True,
+            detail="Local PostgreSQL is connected and conversation schema is ready.",
+        )
+
+
 def test_system_status_contract_and_no_secret_leakage() -> None:
     """GET /api/v1/system/status returns typed status and excludes env/paths/secrets."""
     settings = _make_settings()
     svc = _mock_model_service(settings, reachable=True)
-    client = TestClient(create_app(settings, model_service=svc))
+    client = TestClient(create_app(settings, model_service=svc, db_manager=_ReadyDBManager()))
 
     response = client.get("/api/v1/system/status", headers={"X-Request-ID": "req_test_12345"})
 
@@ -62,12 +76,13 @@ def test_system_status_contract_and_no_secret_leakage() -> None:
     assert data["request_id"] == "req_test_12345"
     assert data["app_name"] == "ATLAS"
     assert data["version"] == "0.1.0"
-    assert data["phase"] == "phase-03"
+    assert data["phase"] == "phase-04"
     assert data["services"]["backend_api"]["status"] == "reachable"
     assert data["services"]["ollama"]["status"] == "reachable"
-    assert data["services"]["database"]["status"] == "not_configured"
+    assert data["services"]["database"]["status"] == "reachable"
     assert data["capabilities"]["system_status"]["available"] is True
     assert data["capabilities"]["chat"]["available"] is True
+    assert data["capabilities"]["conversations"]["available"] is True
 
     raw = response.text
     for forbidden in ("super_secret_pw", "atlas_user", "SensitiveLocalUserPath", "database_url"):

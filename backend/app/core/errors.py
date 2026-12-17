@@ -106,6 +106,33 @@ class ModelTimeoutError(AtlasAPIError):
         )
 
 
+class DatabaseUnavailableError(AtlasAPIError):
+    """Raised when PostgreSQL is unconfigured, offline, or missing migrations."""
+
+    def __init__(
+        self,
+        message: str = "Local PostgreSQL database is unavailable.",
+        *,
+        code: str = "database_unavailable",
+    ) -> None:
+        super().__init__(
+            code=code,
+            message=message,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class ConversationNotFoundError(AtlasAPIError):
+    """Raised when a requested conversation ID does not exist."""
+
+    def __init__(self, conversation_id: str) -> None:
+        super().__init__(
+            code="conversation_not_found",
+            message=f"Conversation '{conversation_id}' was not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+
 def resolve_request_id(request: Request) -> str:
     """Get or generate a safe correlation request ID for the current request."""
     existing = getattr(request.state, "request_id", None)

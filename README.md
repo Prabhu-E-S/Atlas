@@ -6,6 +6,7 @@
 - **Phase 01 (Development environment and repository foundation):** Completed on branch `dev-prabhu`.
 - **Phase 02 (Application shell: frontend and backend):** Implemented (uncommitted on `dev-prabhu`).
 - **Phase 03 (Local AI inference):** Implemented (uncommitted on `dev-prabhu`) — provider-neutral `ModelService` backed by local Ollama (`http://127.0.0.1:11434`, `qwen3:4b-instruct`), `/api/v1/chat` SSE streaming & `/api/v1/chat/capabilities`, single-request concurrency limit, cancellation/timeouts, and `Ask ATLAS` streaming UI.
+- **Phase 04 (Database and persistent conversations):** Implemented (uncommitted on `dev-prabhu`) — SQLAlchemy 2.x `Conversation` and `Message` models, Alembic migration (`0001_conversations`), `ConversationRepository` & `ConversationService`, `/api/v1/conversations` endpoints, persistent `Ask ATLAS` history sidebar, DB readiness checks, and `scripts/backup.ps1`.
 
 ## Prerequisites (Windows)
 - Python 3.12 (`py -3.12`)
@@ -31,6 +32,13 @@
    cd ..\frontend
    npm install
    ```
+4. Configure local PostgreSQL (required for persistent chat history in Phase 04+):
+   - Create a dedicated local role (`atlas`) and database (`atlas`), set `DATABASE_URL` in `.env`, and run:
+   ```powershell
+   cd ..\backend
+   .\.venv\Scripts\alembic.exe upgrade head
+   ```
+   See [docs/operations.md](./docs/operations.md) for the exact SQL, loopback binding check, and backup/restore commands.
 
 ## Running Locally
 Start backend (`http://127.0.0.1:8000`) and frontend (`http://127.0.0.1:5173`) in separate PowerShell windows:

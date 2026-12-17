@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-03"
+    app_phase: str = "phase-04"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"

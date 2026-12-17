@@ -120,6 +120,23 @@ class GenerationSlot:
             self._release_cb()
 
 
+@dataclass
+class StreamOutcome:
+    """Mutable collector tracking partial/completed stream output for persistence."""
+
+    chunks: list[str]
+    completed: bool = False
+    errored: bool = False
+    error_code: str | None = None
+    finish_reason: str = "stop"
+    completion_tokens: int | None = None
+    duration_ms: int | None = None
+
+    @property
+    def text(self) -> str:
+        return "".join(self.chunks)
+
+
 def format_sse_event(event_name: str, data: dict[str, object]) -> str:
     """Format a documented server-sent event frame."""
     return f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -151,6 +168,11 @@ class ModelService:
         """Construct default ModelService using configured local Ollama provider."""
         return cls(settings=settings)
 
+    @property
+    def model_name(self) -> str:
+        """Return configured model identifier for the active provider."""
+        return self._provider.model_name
+
     def _acquire_slot(self) -> GenerationSlot:
         if self._active_generations >= self._settings.model_max_concurrent_requests:
             raise ModelBusyError()
@@ -161,9 +183,8 @@ class ModelService:
 
         return GenerationSlot(_release_cb=_release)
 
-    def _validate_and_build_messages(
-        self, payload: ChatRequest
-    ) -> tuple[str, list[dict[str, str]], int]:
+    def validate_input(self, payload: ChatRequest) -> None:
+        """Validate request input bounds before acquiring resources."""
         if len(payload.content) > self._settings.model_max_input_chars:
             raise AtlasAPIError(
                 code="input_too_long",
@@ -173,6 +194,16 @@ class ModelService:
                 ),
                 status_code=422,
             )
+
+    def ensure_slot_available(self) -> None:
+        """Check whether the single inference concurrency slot is currently free."""
+        if self._active_generations >= self._settings.model_max_concurrent_requests:
+            raise ModelBusyError()
+
+    def _validate_and_build_messages(
+        self, payload: ChatRequest
+    ) -> tuple[str, list[dict[str, str]], int]:
+        self.validate_input(payload)
 
         conversation_id = payload.conversation_id or str(uuid4())
         bounded_max_tokens = min(
@@ -275,6 +306,7 @@ class ModelService:
         temperature: float,
         slot: GenerationSlot,
         is_disconnected: callable | None = None,  # type: ignore[valid-type]
+        outcome: StreamOutcome | None = None,
     ) -> AsyncIterator[str]:
         """Yield formatted SSE events and guarantee concurrency slot release."""
         started_at = time.perf_counter()
@@ -303,6 +335,8 @@ class ModelService:
                     return
 
                 if chunk.delta_text:
+                    if outcome is not None:
+                        outcome.chunks.append(chunk.delta_text)
                     yield format_sse_event("token", {"text": chunk.delta_text})
 
                 if chunk.done:
@@ -312,6 +346,12 @@ class ModelService:
                         completion_tokens = chunk.completion_tokens
 
             duration_ms = max(1, round((time.perf_counter() - started_at) * 1000))
+            if outcome is not None:
+                outcome.completed = True
+                outcome.finish_reason = finish_reason
+                outcome.completion_tokens = completion_tokens
+                outcome.duration_ms = duration_ms
+
             yield format_sse_event(
                 "message_end",
                 {
@@ -324,6 +364,9 @@ class ModelService:
                 },
             )
         except AtlasAPIError as exc:
+            if outcome is not None:
+                outcome.errored = True
+                outcome.error_code = exc.code
             yield format_sse_event(
                 "error",
                 {
@@ -333,6 +376,9 @@ class ModelService:
                 },
             )
         except Exception:
+            if outcome is not None:
+                outcome.errored = True
+                outcome.error_code = "model_stream_error"
             yield format_sse_event(
                 "error",
                 {

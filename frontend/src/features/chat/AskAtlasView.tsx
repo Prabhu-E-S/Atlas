@@ -1,13 +1,17 @@
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
 import { Cpu } from "@phosphor-icons/react/dist/icons/Cpu";
 import { PaperPlaneRight } from "@phosphor-icons/react/dist/icons/PaperPlaneRight";
+import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { StopCircle } from "@phosphor-icons/react/dist/icons/StopCircle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiClientError,
+  fetchConversationDetail,
+  fetchConversations,
   fetchModelCapabilities,
   streamChatMessage,
   type ChatHistoryItem,
+  type ConversationSummary,
   type ProviderCapabilityRecord,
 } from "../../services/api";
 
@@ -15,13 +19,14 @@ interface TranscriptMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  status: "complete" | "streaming" | "stopped" | "error";
+  status: "complete" | "streaming" | "stopped" | "incomplete" | "error";
   model?: string;
   durationMs?: number;
   tokens?: number | null;
 }
 
 const MAX_INPUT_CHARS = 8000;
+const CONVERSATION_PAGE_SIZE = 20;
 
 const STARTER_PROMPTS = [
   "Summarize the core design of a local-first assistant.",
@@ -33,13 +38,22 @@ export function AskAtlasView() {
   const [capabilities, setCapabilities] =
     useState<ProviderCapabilityRecord | null>(null);
   const [capError, setCapError] = useState<string | null>(null);
+
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [hasMoreConversations, setHasMoreConversations] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
+  const [persistenceActive, setPersistenceActive] = useState(false);
+
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
+  const [loadingThread, setLoadingThread] = useState(false);
   const [draft, setDraft] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | undefined>(
     undefined,
   );
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -58,11 +72,41 @@ export function AskAtlasView() {
     }
   }, []);
 
+  const loadConversationList = useCallback(
+    async (offset = 0, append = false, signal?: AbortSignal) => {
+      if (!append) setHistoryLoading(true);
+      try {
+        const res = await fetchConversations(
+          { limit: CONVERSATION_PAGE_SIZE, offset },
+          { signal },
+        );
+        setPersistenceActive(true);
+        setHistoryNotice(null);
+        setHasMoreConversations(res.has_more);
+        setConversations((prev) =>
+          append ? [...prev, ...res.items] : res.items,
+        );
+      } catch (err) {
+        if (err instanceof ApiClientError && err.isAborted) return;
+        setPersistenceActive(false);
+        setHistoryNotice(
+          err instanceof ApiClientError
+            ? err.message
+            : "Conversation history unavailable.",
+        );
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     void loadCapabilities(controller.signal);
+    void loadConversationList(0, false, controller.signal);
     return () => controller.abort();
-  }, [loadCapabilities]);
+  }, [loadCapabilities, loadConversationList]);
 
   useEffect(() => {
     return () => {
@@ -74,11 +118,40 @@ export function AskAtlasView() {
     transcriptEndRef.current?.scrollIntoView?.({ behavior: "auto" });
   }, [messages]);
 
+  const handleSelectConversation = async (id: string) => {
+    if (isStreaming || id === conversationId) return;
+    setLoadingThread(true);
+    setStreamError(null);
+    try {
+      const detail = await fetchConversationDetail(id, { limit: 100, offset: 0 });
+      setConversationId(detail.conversation.id);
+      setMessages(
+        detail.messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          status: m.status === "completed" ? "complete" : m.status,
+          model: m.metadata?.model,
+          durationMs: m.metadata?.duration_ms,
+          tokens: m.metadata?.completion_tokens,
+        })),
+      );
+    } catch (err) {
+      setStreamError(
+        err instanceof ApiClientError
+          ? `${err.message} (${err.code})`
+          : "Failed to load conversation.",
+      );
+    } finally {
+      setLoadingThread(false);
+    }
+  };
+
   const handleStop = () => {
     abortControllerRef.current?.abort();
   };
 
-  const handleClear = () => {
+  const handleNewChat = () => {
     if (isStreaming) return;
     setMessages([]);
     setStreamError(null);
@@ -211,6 +284,9 @@ export function AskAtlasView() {
         abortControllerRef.current = null;
       }
       setIsStreaming(false);
+      if (persistenceActive) {
+        void loadConversationList(0, false);
+      }
     }
   };
 
@@ -222,7 +298,9 @@ export function AskAtlasView() {
         <div>
           <h1 className="atlas-page-title">Ask ATLAS</h1>
           <p className="atlas-page-subtitle">
-            Local session chat • Tools disabled
+            {persistenceActive
+              ? "PostgreSQL saved history • Tools disabled"
+              : "Session chat • Tools disabled"}
           </p>
         </div>
 
@@ -243,11 +321,11 @@ export function AskAtlasView() {
             <button
               type="button"
               className="atlas-btn atlas-btn-elevated"
-              onClick={handleClear}
+              onClick={handleNewChat}
               disabled={isStreaming}
             >
               <ArrowCounterClockwise size={14} />
-              Clear
+              New Chat
             </button>
           )}
         </div>
@@ -276,7 +354,7 @@ export function AskAtlasView() {
       {streamError && (
         <div className="atlas-error-banner" role="alert">
           <div className="atlas-error-banner-text">
-            <span className="atlas-error-banner-title">Generation failed</span>
+            <span className="atlas-error-banner-title">Request failed</span>
             <span className="atlas-error-banner-desc">{streamError}</span>
           </div>
           <button
@@ -289,122 +367,209 @@ export function AskAtlasView() {
         </div>
       )}
 
-      <section className="atlas-chat-shell" aria-label="Chat workspace">
-        <div className="atlas-chat-transcript" aria-live="polite">
-          {messages.length === 0 ? (
-            <div className="atlas-chat-empty">
-              <p className="atlas-empty-title">Start a local conversation</p>
-              <p className="atlas-empty-desc">
-                Messages run locally on your machine via FastAPI and Ollama.
-                Responses are unsaved in this session.
-              </p>
-              <div className="atlas-chat-starters">
-                {STARTER_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    className="atlas-chat-chip"
-                    onClick={() => void sendMessage(prompt)}
-                    disabled={isStreaming}
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
+      <div className="atlas-chat-workspace">
+        <aside className="atlas-chat-history-panel" aria-label="Saved conversations">
+          <div className="atlas-light-header">
+            <h2 className="atlas-card-title">History</h2>
+            <button
+              type="button"
+              className="atlas-btn atlas-btn-elevated"
+              style={{ padding: "5px 11px", fontSize: "0.76rem" }}
+              onClick={handleNewChat}
+              disabled={isStreaming}
+            >
+              <Plus size={13} weight="bold" />
+              New
+            </button>
+          </div>
+
+          {historyLoading ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="atlas-skeleton" />
+              <div className="atlas-skeleton" style={{ width: "80%" }} />
             </div>
-          ) : (
-            messages.map((msg) => (
-              <article
-                key={msg.id}
-                className={`atlas-chat-msg ${msg.role}`}
-                aria-label={`${msg.role} message`}
+          ) : !persistenceActive ? (
+            <div className="atlas-empty-box" style={{ padding: 12 }}>
+              <p className="atlas-empty-title" style={{ fontSize: "0.82rem" }}>
+                Database not active
+              </p>
+              <p className="atlas-empty-desc" style={{ fontSize: "0.76rem" }}>
+                {historyNotice ?? "Configure PostgreSQL to persist chat history."}
+              </p>
+              <button
+                type="button"
+                className="atlas-btn atlas-btn-elevated"
+                style={{ padding: "5px 10px", fontSize: "0.75rem", width: "fit-content" }}
+                onClick={() => void loadConversationList(0, false)}
               >
-                <div className="atlas-chat-msg-meta">
-                  <span>{msg.role === "user" ? "You" : "ATLAS"}</span>
-                  {msg.status === "streaming" && (
-                    <span className="atlas-tag green">Streaming</span>
-                  )}
-                  {msg.status === "stopped" && (
-                    <span className="atlas-tag warm">Stopped</span>
-                  )}
-                  {msg.status === "error" && (
-                    <span className="atlas-tag warm">Error</span>
-                  )}
-                  {msg.status === "complete" &&
-                    msg.role === "assistant" &&
-                    msg.durationMs !== undefined && (
-                      <span className="atlas-tag-muted">
-                        {msg.tokens !== null && msg.tokens !== undefined
-                          ? `${msg.tokens} tok • `
-                          : ""}
-                        {Math.round(msg.durationMs / 100) / 10}s
-                      </span>
-                    )}
-                </div>
-
-                <div className="atlas-chat-msg-body">
-                  {msg.content ||
-                    (msg.status === "streaming" ? "Thinking..." : "")}
-                </div>
-              </article>
-            ))
-          )}
-          <div ref={transcriptEndRef} />
-        </div>
-
-        <form
-          className="atlas-chat-composer"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendMessage();
-          }}
-        >
-          <textarea
-            className="atlas-chat-textarea"
-            rows={2}
-            value={draft}
-            maxLength={MAX_INPUT_CHARS}
-            placeholder="Ask a question to your local model..."
-            aria-label="Message input"
-            disabled={isStreaming}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage();
-              }
-            }}
-          />
-
-          <div className="atlas-chat-composer-bar">
-            <span className="atlas-tag-muted">
-              {draft.length} / {MAX_INPUT_CHARS}
-            </span>
-
-            <div className="atlas-topbar-actions">
-              {isStreaming ? (
+                Retry
+              </button>
+            </div>
+          ) : conversations.length === 0 ? (
+            <p className="atlas-empty-desc" style={{ fontSize: "0.8rem" }}>
+              No saved conversations yet. Send a message to create one.
+            </p>
+          ) : (
+            <div className="atlas-history-list">
+              {conversations.map((item) => {
+                const isActive = item.id === conversationId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`atlas-history-item ${isActive ? "active" : ""}`}
+                    onClick={() => void handleSelectConversation(item.id)}
+                    disabled={isStreaming || loadingThread}
+                  >
+                    <span className="atlas-history-title">{item.title}</span>
+                    <span className="atlas-tag-muted">
+                      {item.message_count} msgs
+                    </span>
+                  </button>
+                );
+              })}
+              {hasMoreConversations && (
                 <button
                   type="button"
-                  className="atlas-btn atlas-btn-warm"
-                  onClick={handleStop}
+                  className="atlas-btn atlas-btn-elevated"
+                  style={{ width: "100%", padding: "7px 10px", fontSize: "0.78rem" }}
+                  onClick={() =>
+                    void loadConversationList(conversations.length, true)
+                  }
                 >
-                  <StopCircle size={16} weight="bold" />
-                  Stop
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="atlas-btn atlas-btn-light"
-                  disabled={draft.trim().length === 0}
-                >
-                  <PaperPlaneRight size={15} weight="bold" />
-                  Send
+                  Load more
                 </button>
               )}
             </div>
+          )}
+        </aside>
+
+        <section className="atlas-chat-shell" aria-label="Chat workspace">
+          <div className="atlas-chat-transcript" aria-live="polite">
+            {loadingThread ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="atlas-skeleton" style={{ width: "55%" }} />
+                <div className="atlas-skeleton" style={{ width: "80%" }} />
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="atlas-chat-empty">
+                <p className="atlas-empty-title">Start a local conversation</p>
+                <p className="atlas-empty-desc">
+                  {persistenceActive
+                    ? "Messages run locally via Ollama and persist in PostgreSQL."
+                    : "Messages run locally on your machine via FastAPI and Ollama."}
+                </p>
+                <div className="atlas-chat-starters">
+                  {STARTER_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="atlas-chat-chip"
+                      onClick={() => void sendMessage(prompt)}
+                      disabled={isStreaming}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((msg) => (
+                <article
+                  key={msg.id}
+                  className={`atlas-chat-msg ${msg.role}`}
+                  aria-label={`${msg.role} message`}
+                >
+                  <div className="atlas-chat-msg-meta">
+                    <span>{msg.role === "user" ? "You" : "ATLAS"}</span>
+                    {msg.status === "streaming" && (
+                      <span className="atlas-tag green">Streaming</span>
+                    )}
+                    {msg.status === "stopped" && (
+                      <span className="atlas-tag warm">Stopped</span>
+                    )}
+                    {msg.status === "incomplete" && (
+                      <span className="atlas-tag warm">Incomplete</span>
+                    )}
+                    {msg.status === "error" && (
+                      <span className="atlas-tag warm">Error</span>
+                    )}
+                    {msg.status === "complete" &&
+                      msg.role === "assistant" &&
+                      msg.durationMs !== undefined && (
+                        <span className="atlas-tag-muted">
+                          {msg.tokens !== null && msg.tokens !== undefined
+                            ? `${msg.tokens} tok • `
+                            : ""}
+                          {Math.round(msg.durationMs / 100) / 10}s
+                        </span>
+                      )}
+                  </div>
+
+                  <div className="atlas-chat-msg-body">
+                    {msg.content ||
+                      (msg.status === "streaming" ? "Thinking..." : "")}
+                  </div>
+                </article>
+              ))
+            )}
+            <div ref={transcriptEndRef} />
           </div>
-        </form>
-      </section>
+
+          <form
+            className="atlas-chat-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendMessage();
+            }}
+          >
+            <textarea
+              className="atlas-chat-textarea"
+              rows={2}
+              value={draft}
+              maxLength={MAX_INPUT_CHARS}
+              placeholder="Ask a question to your local model..."
+              aria-label="Message input"
+              disabled={isStreaming}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void sendMessage();
+                }
+              }}
+            />
+
+            <div className="atlas-chat-composer-bar">
+              <span className="atlas-tag-muted">
+                {draft.length} / {MAX_INPUT_CHARS}
+              </span>
+
+              <div className="atlas-topbar-actions">
+                {isStreaming ? (
+                  <button
+                    type="button"
+                    className="atlas-btn atlas-btn-warm"
+                    onClick={handleStop}
+                  >
+                    <StopCircle size={16} weight="bold" />
+                    Stop
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="atlas-btn atlas-btn-light"
+                    disabled={draft.trim().length === 0}
+                  >
+                    <PaperPlaneRight size={15} weight="bold" />
+                    Send
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
     </div>
   );
 }

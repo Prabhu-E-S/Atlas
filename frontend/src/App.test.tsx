@@ -160,6 +160,66 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
           }),
         );
       }
+      if (url.includes("/api/v1/conversations/conv-saved-1")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              conversation: {
+                id: "conv-saved-1",
+                title: "Saved Thread",
+                created_at: "2026-12-17T10:00:00Z",
+                updated_at: "2026-12-17T10:05:00Z",
+                message_count: 2,
+              },
+              messages: [
+                {
+                  id: "m1",
+                  conversation_id: "conv-saved-1",
+                  role: "user",
+                  content: "Saved prompt",
+                  status: "completed",
+                  created_at: "2026-12-17T10:00:00Z",
+                },
+                {
+                  id: "m2",
+                  conversation_id: "conv-saved-1",
+                  role: "assistant",
+                  content: "Saved reply from Postgres",
+                  status: "completed",
+                  created_at: "2026-12-17T10:01:00Z",
+                },
+              ],
+              total_messages: 2,
+              limit: 100,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/conversations")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "conv-saved-1",
+                  title: "Saved Thread",
+                  created_at: "2026-12-17T10:00:00Z",
+                  updated_at: "2026-12-17T10:05:00Z",
+                  message_count: 2,
+                },
+              ],
+              total: 1,
+              limit: 20,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
       if (url.endsWith("/api/v1/chat")) {
         const body = JSON.parse(String(init?.body ?? "{}")) as { content?: string };
         if (body.content === "Cancel me") {
@@ -214,7 +274,15 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/qwen3:4b-instruct • Ready/i)).toBeInTheDocument();
+      expect(screen.getByText("Saved Thread")).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole("button", { name: /Saved Thread/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Saved reply from Postgres")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /New Chat/i }));
 
     const input = screen.getByRole("textbox", { name: /Message input/i });
     fireEvent.change(input, { target: { value: "Hello local AI" } });

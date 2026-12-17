@@ -97,7 +97,6 @@ def test_non_streaming_chat_maps_messages_and_clamps_tokens() -> None:
     resp = test_client.post(
         "/api/v1/chat",
         json={
-            "conversation_id": "conv-abc",
             "content": "Say hello.",
             "history": [
                 {"role": "user", "content": "Hi"},
@@ -110,7 +109,7 @@ def test_non_streaming_chat_maps_messages_and_clamps_tokens() -> None:
 
     assert resp.status_code == 200
     data = resp.json()
-    assert data["conversation_id"] == "conv-abc"
+    assert len(data["conversation_id"]) >= 8
     assert data["model"] == "qwen3:4b-instruct"
     assert data["content"] == "Hello from local model."
     assert data["completion_tokens"] == 6

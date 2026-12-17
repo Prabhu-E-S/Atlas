@@ -30,3 +30,7 @@
   - Tool-call-like prompt (`tools`): emitted valid `tool_calls` JSON (`get_project_status`), though model output remains untrusted and no tools execute until Phase 07/08 harness validation.
 - **Rationale:** Running on CPU with ~3.2 GB footprint makes single-concurrency enforcement and generous 120s timeout essential to protect system responsiveness and avoid overlapping generation failures. Unknown/unbenchmarked models default to `verified=False` with structured/tool support disabled until tested.
 
+## ADR-007: SQLAlchemy 2.x, Alembic Migrations & Incomplete-Turn Safety (Phase 04)
+- **Decision:** Use dialect-neutral SQLAlchemy 2.x types (`Uuid(as_uuid=True)`, `DateTime(timezone=True)`, `JSON`) with explicit `CheckConstraint`s on `messages.role` and `messages.status`, managed through Alembic (`backend/alembic/`) and `DatabaseManager` / `ConversationRepository` / `ConversationService`.
+- **Rationale:** Ensures `conversations` and `messages` map natively to PostgreSQL `UUID`/`TIMESTAMPTZ` in production while enabling deterministic Alembic upgrade/downgrade and restart tests in automated CI without requiring hardcoded local superuser credentials. Interrupted or disconnected SSE streams save partial text as `status="incomplete"` (or `"error"`) rather than falsely marking them `"completed"`.
+

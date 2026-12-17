@@ -110,6 +110,45 @@ export interface ChatStreamHandlers {
   onError?: (error: ApiClientError) => void;
 }
 
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface ConversationListResponse {
+  items: ConversationSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface PersistedMessageRecord {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  status: "completed" | "incomplete" | "error";
+  created_at: string;
+  metadata?: {
+    model?: string;
+    duration_ms?: number;
+    completion_tokens?: number | null;
+  } | null;
+}
+
+export interface ConversationDetailResponse {
+  conversation: ConversationSummary;
+  messages: PersistedMessageRecord[];
+  total_messages: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
 export class ApiClientError extends Error {
   readonly code: string;
   readonly status: number | null;
@@ -272,6 +311,33 @@ export async function fetchModelCapabilities(
 ): Promise<ProviderCapabilityRecord> {
   const { data } = await requestJson<ProviderCapabilityRecord>(
     "/api/v1/chat/capabilities",
+    options,
+  );
+  return data;
+}
+
+export async function fetchConversations(
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<ConversationListResponse> {
+  const limit = params.limit ?? 20;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<ConversationListResponse>(
+    `/api/v1/conversations?limit=${limit}&offset=${offset}`,
+    options,
+  );
+  return data;
+}
+
+export async function fetchConversationDetail(
+  conversationId: string,
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<ConversationDetailResponse> {
+  const limit = params.limit ?? 50;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<ConversationDetailResponse>(
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}?limit=${limit}&offset=${offset}`,
     options,
   );
   return data;
