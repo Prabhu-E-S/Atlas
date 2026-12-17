@@ -17,8 +17,15 @@ from app.database.models.knowledge import (
     SourceRecord,
     Task,
 )
+from app.database.models.runtime import (
+    ApprovalRequest,
+    AuditEvent,
+    ToolExecution,
+)
 
 __all__ = [
+    "ApprovalRequest",
+    "AuditEvent",
     "CalendarEvent",
     "ChunkEmbedding",
     "Conversation",
@@ -33,4 +40,5 @@ __all__ = [
     "Relationship",
     "SourceRecord",
     "Task",
+    "ToolExecution",
 ]

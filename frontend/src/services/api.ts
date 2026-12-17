@@ -287,6 +287,70 @@ export interface DeleteDocumentResponse {
   document_id: string;
 }
 
+export interface HarnessToolPublic {
+  name: string;
+  description: string;
+  permission_class: "read_only" | "local_write" | "external_write" | "destructive";
+  timeout_seconds: number;
+  max_output_chars: number;
+  idempotent: boolean;
+  owner: string;
+  input_json_schema: Record<string, unknown>;
+}
+
+export interface ToolListResponse {
+  tools: HarnessToolPublic[];
+  external_mutations_enabled: boolean;
+}
+
+export interface ApprovalRequestRecord {
+  id: string;
+  tool_name: string;
+  permission_class: "read_only" | "local_write" | "external_write" | "destructive";
+  payload_json: Record<string, unknown>;
+  payload_hash: string;
+  status: "pending" | "approved" | "rejected" | "expired" | "consumed";
+  request_id?: string | null;
+  graph_thread_id?: string | null;
+  requested_by: string;
+  reason?: string | null;
+  decision_note?: string | null;
+  expires_at?: string | null;
+  decided_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApprovalListResponse {
+  items: ApprovalRequestRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface AuditEventRecord {
+  id: string;
+  execution_id?: string | null;
+  request_id?: string | null;
+  graph_thread_id?: string | null;
+  event_type: string;
+  tool_name?: string | null;
+  status: string;
+  policy_decision?: string | null;
+  summary: string;
+  details_json?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AuditListResponse {
+  items: AuditEventRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
 export interface EvidenceReference {
   evidence_id: string;
   source_record_id: string;
@@ -908,6 +972,76 @@ export async function askDocuments(
       method: "POST",
       body: payload,
     },
+  );
+  return data;
+}
+
+export async function fetchHarnessTools(
+  options: RequestOptions = {},
+): Promise<ToolListResponse> {
+  const { data } = await requestJson<ToolListResponse>(
+    "/api/v1/approvals/tools",
+    options,
+  );
+  return data;
+}
+
+export async function fetchApprovals(
+  params: { status?: string; limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<ApprovalListResponse> {
+  const q = new URLSearchParams();
+  if (params.status) q.set("status", params.status);
+  q.set("limit", String(params.limit ?? 30));
+  q.set("offset", String(params.offset ?? 0));
+  const { data } = await requestJson<ApprovalListResponse>(
+    `/api/v1/approvals?${q.toString()}`,
+    options,
+  );
+  return data;
+}
+
+export async function approveHarnessRequest(
+  approvalId: string,
+  note?: string,
+  options: RequestOptions = {},
+): Promise<ApprovalRequestRecord> {
+  const { data } = await requestJson<ApprovalRequestRecord>(
+    `/api/v1/approvals/${encodeURIComponent(approvalId)}/approve`,
+    {
+      ...options,
+      method: "POST",
+      body: note ? { note } : undefined,
+    },
+  );
+  return data;
+}
+
+export async function rejectHarnessRequest(
+  approvalId: string,
+  note?: string,
+  options: RequestOptions = {},
+): Promise<ApprovalRequestRecord> {
+  const { data } = await requestJson<ApprovalRequestRecord>(
+    `/api/v1/approvals/${encodeURIComponent(approvalId)}/reject`,
+    {
+      ...options,
+      method: "POST",
+      body: note ? { note } : undefined,
+    },
+  );
+  return data;
+}
+
+export async function fetchHarnessAudit(
+  params: { limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<AuditListResponse> {
+  const limit = params.limit ?? 20;
+  const offset = params.offset ?? 0;
+  const { data } = await requestJson<AuditListResponse>(
+    `/api/v1/approvals/audit?limit=${limit}&offset=${offset}`,
+    options,
   );
   return data;
 }

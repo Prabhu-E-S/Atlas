@@ -6,6 +6,9 @@ from app.database.engine import DatabaseManager
 from app.documents.document_service import DocumentService
 from app.documents.embedding_service import EmbeddingService
 from app.documents.retrieval_service import RetrievalService
+from app.harness.approval_service import ApprovalService
+from app.harness.executor import ToolExecutionService
+from app.harness.registry import ToolRegistry
 from app.memory.context_service import ContextService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -44,3 +47,18 @@ def get_retrieval_service(request: Request) -> RetrievalService:
 def get_document_service(request: Request) -> DocumentService:
     """Return the application-scoped DocumentService instance."""
     return request.app.state.document_service  # type: ignore[no-any-return]
+
+
+def get_tool_registry(request: Request) -> ToolRegistry:
+    """Return the startup-frozen ToolRegistry instance."""
+    return request.app.state.tool_registry  # type: ignore[no-any-return]
+
+
+def get_approval_service(request: Request) -> ApprovalService:
+    """Return the application-scoped ApprovalService instance."""
+    return request.app.state.approval_service  # type: ignore[no-any-return]
+
+
+def get_tool_execution_service(request: Request) -> ToolExecutionService:
+    """Return the application-scoped ToolExecutionService instance."""
+    return request.app.state.tool_execution_service  # type: ignore[no-any-return]

@@ -16,6 +16,9 @@ from app.database.engine import DatabaseManager
 from app.documents.document_service import DocumentService
 from app.documents.embedding_service import EmbeddingService
 from app.documents.retrieval_service import RetrievalService
+from app.harness.approval_service import ApprovalService
+from app.harness.executor import ToolExecutionService
+from app.harness.registry import ToolRegistry, build_default_tool_registry
 from app.memory.context_service import ContextService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -52,6 +55,7 @@ def create_app(
     model_service: ModelService | None = None,
     db_manager: DatabaseManager | None = None,
     embedding_service: EmbeddingService | None = None,
+    tool_registry: ToolRegistry | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
@@ -101,6 +105,17 @@ def create_app(
         db_manager=managed_db,
         embedding_service=resolved_embedding,
         retrieval_service=retrieval,
+    )
+    resolved_registry = tool_registry or build_default_tool_registry(managed_db)
+    resolved_registry.freeze()
+    approval_service = ApprovalService(managed_db)
+    application.state.tool_registry = resolved_registry
+    application.state.approval_service = approval_service
+    application.state.tool_execution_service = ToolExecutionService(
+        settings=cfg,
+        db_manager=managed_db,
+        registry=resolved_registry,
+        approval_service=approval_service,
     )
 
     @application.middleware("http")

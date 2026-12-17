@@ -16,6 +16,7 @@ class DatabaseHealthStatus(BaseModel):
     schema_ready: bool
     context_schema_ready: bool = False
     documents_schema_ready: bool = False
+    harness_schema_ready: bool = False
     detail: str
 
 

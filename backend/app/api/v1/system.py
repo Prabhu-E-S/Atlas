@@ -10,10 +10,12 @@ from app.api.deps import (
     get_conversation_service,
     get_embedding_service,
     get_model_service,
+    get_tool_registry,
 )
 from app.core.config import Settings, get_settings
 from app.core.errors import resolve_request_id
 from app.documents.embedding_service import EmbeddingService
+from app.harness.registry import ToolRegistry
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
 
@@ -56,6 +58,7 @@ async def get_system_status(
     model_service: ModelService = Depends(get_model_service),  # noqa: B008
     conversation_service: ConversationService = Depends(get_conversation_service),  # noqa: B008
     embedding_service: EmbeddingService = Depends(get_embedding_service),  # noqa: B008
+    tool_registry: ToolRegistry = Depends(get_tool_registry),  # noqa: B008
 ) -> SystemStatusResponse:
     """Return application version, local service reachability, and capability state.
 
@@ -126,9 +129,17 @@ async def get_system_status(
             ),
         ),
         "agent_harness": CapabilityState(
-            available=False,
+            available=(db_health.status == "reachable" and db_health.harness_schema_ready),
             phase="Phase 07",
-            detail="Tool registry, permissions, and approvals connect in Phase 07.",
+            detail=(
+                (
+                    f"{tool_registry.count()} allow-listed read-only tools ready; "
+                    "external mutations "
+                    + ("enabled." if settings.harness_external_writes_enabled else "disabled.")
+                )
+                if (db_health.status == "reachable" and db_health.harness_schema_ready)
+                else db_health.detail
+            ),
         ),
         "workflows": CapabilityState(
             available=False,

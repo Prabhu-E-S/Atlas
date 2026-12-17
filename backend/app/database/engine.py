@@ -145,6 +145,7 @@ class DatabaseManager:
                 schema_ready=False,
                 context_schema_ready=False,
                 documents_schema_ready=False,
+                harness_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -165,6 +166,11 @@ class DatabaseManager:
             "document_chunks",
             "chunk_embeddings",
         } <= tables
+        has_harness_schema = {
+            "approvals",
+            "tool_executions",
+            "audit_events",
+        } <= tables
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -172,14 +178,19 @@ class DatabaseManager:
                 schema_ready=False,
                 context_schema_ready=False,
                 documents_schema_ready=False,
+                harness_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
                 ),
             )
 
-        if has_context_schema and has_documents_schema:
+        if has_context_schema and has_documents_schema and has_harness_schema:
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif has_context_schema and has_documents_schema:
+            detail = (
+                "PostgreSQL connected (documents ready; run alembic upgrade head for harness)."
+            )
         elif has_context_schema:
             detail = "PostgreSQL connected (context ready; run alembic upgrade head for documents)."
         else:
@@ -190,6 +201,7 @@ class DatabaseManager:
             schema_ready=True,
             context_schema_ready=has_context_schema,
             documents_schema_ready=has_documents_schema,
+            harness_schema_ready=has_harness_schema,
             detail=detail,
         )
 

@@ -10,6 +10,7 @@ import { Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
 import { useEffect, useState } from "react";
 import { useRouter } from "../../app/router";
 import {
+  fetchApprovals,
   fetchDocuments,
   fetchProjects,
   fetchTasks,
@@ -39,10 +40,12 @@ export function OverviewDashboard() {
   const [projectCount, setProjectCount] = useState<number>(0);
   const [taskCount, setTaskCount] = useState<number>(0);
   const [documentCount, setDocumentCount] = useState<number>(0);
+  const [pendingApprovals, setPendingApprovals] = useState<number>(0);
   const [recentTasks, setRecentTasks] = useState<TaskRecord[]>([]);
 
   const contextReady = Boolean(data?.capabilities.context_engine?.available);
   const documentsReady = Boolean(data?.capabilities.documents_rag?.available);
+  const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,11 +79,21 @@ export function OverviewDashboard() {
       setDocumentCount(0);
     }
 
+    if (harnessReady) {
+      calls.push(
+        fetchApprovals({ status: "pending", limit: 1, offset: 0 }, { signal: controller.signal })
+          .then((res) => setPendingApprovals(res.total))
+          .catch(() => undefined),
+      );
+    } else {
+      setPendingApprovals(0);
+    }
+
     if (calls.length > 0) {
       void Promise.all(calls);
     }
     return () => controller.abort();
-  }, [contextReady, documentsReady]);
+  }, [contextReady, documentsReady, harnessReady]);
 
   const capabilities = data ? Object.entries(data.capabilities) : [];
   const activeCount = capabilities.filter(([, cap]) => cap.available).length;
@@ -368,7 +381,9 @@ export function OverviewDashboard() {
                       : "Upcoming deadlines and tool approvals will appear here."}
                   </p>
                   <div className="atlas-inset-tags">
-                    <span className="atlas-tag-warm">Local</span>
+                    <span className="atlas-tag-warm">
+                      {pendingApprovals} approvals
+                    </span>
                     <span className="atlas-tag-muted">{taskCount} tasks</span>
                   </div>
                 </div>

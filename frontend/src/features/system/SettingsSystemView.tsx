@@ -1,12 +1,93 @@
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
 import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 import { Clock } from "@phosphor-icons/react/dist/icons/Clock";
-import { getApiBaseUrl } from "../../services/api";
+import { ShieldCheck } from "@phosphor-icons/react/dist/icons/ShieldCheck";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ApiClientError,
+  approveHarnessRequest,
+  fetchApprovals,
+  fetchHarnessAudit,
+  fetchHarnessTools,
+  getApiBaseUrl,
+  rejectHarnessRequest,
+  type ApprovalRequestRecord,
+  type AuditEventRecord,
+  type HarnessToolPublic,
+} from "../../services/api";
 import { useSystemStatus } from "./SystemStatusContext";
 
 export function SettingsSystemView() {
   const { loadStatus, data, error, latencyMs, lastCheckedAt, refresh } =
     useSystemStatus();
+  const [tools, setTools] = useState<HarnessToolPublic[]>([]);
+  const [externalEnabled, setExternalEnabled] = useState(false);
+  const [approvals, setApprovals] = useState<ApprovalRequestRecord[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEventRecord[]>([]);
+  const [harnessError, setHarnessError] = useState<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+
+  const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
+
+  const loadHarnessState = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!harnessReady) {
+        setTools([]);
+        setApprovals([]);
+        setAuditEvents([]);
+        return;
+      }
+      setHarnessError(null);
+      try {
+        const [toolRes, apprRes, auditRes] = await Promise.all([
+          fetchHarnessTools({ signal }),
+          fetchApprovals({ limit: 15, offset: 0 }, { signal }),
+          fetchHarnessAudit({ limit: 10, offset: 0 }, { signal }),
+        ]);
+        setTools(toolRes.tools);
+        setExternalEnabled(toolRes.external_mutations_enabled);
+        setApprovals(apprRes.items);
+        setAuditEvents(auditRes.items);
+      } catch (err) {
+        if (err instanceof ApiClientError && err.isAborted) return;
+        setHarnessError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Unable to load agent harness diagnostics.",
+        );
+      }
+    },
+    [harnessReady],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadHarnessState(controller.signal);
+    return () => controller.abort();
+  }, [loadHarnessState]);
+
+  const handleDecision = async (
+    approvalId: string,
+    decision: "approve" | "reject",
+  ) => {
+    if (decidingId) return;
+    setDecidingId(approvalId);
+    setHarnessError(null);
+    try {
+      if (decision === "approve") {
+        await approveHarnessRequest(approvalId);
+      } else {
+        await rejectHarnessRequest(approvalId);
+      }
+      await loadHarnessState();
+    } catch (err) {
+      setHarnessError(
+        err instanceof ApiClientError ? err.message : "Failed to save decision.",
+      );
+    } finally {
+      setDecidingId(null);
+    }
+  };
 
   return (
     <div className="atlas-content">
@@ -149,6 +230,114 @@ export function SettingsSystemView() {
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {harnessReady && (
+        <section className="atlas-card" aria-label="Agent harness controls">
+          <div className="atlas-card-header">
+            <div>
+              <h2 className="atlas-card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <ShieldCheck size={18} color="var(--accent-green-primary)" weight="fill" />
+                Agent Harness &amp; Approvals
+              </h2>
+              <p className="atlas-card-subtitle">
+                Allow-listed tool registry, payload-hash approvals, and redacted audit events
+              </p>
+            </div>
+            <span className={`atlas-tag ${externalEnabled ? "warm" : "green"}`}>
+              external writes: {externalEnabled ? "enabled" : "disabled"}
+            </span>
+          </div>
+
+          {harnessError && (
+            <div className="atlas-error-banner" role="alert">
+              <span className="atlas-error-banner-desc">{harnessError}</span>
+            </div>
+          )}
+
+          <div className="atlas-capability-grid">
+            {tools.map((t) => (
+              <div key={t.name} className="atlas-capability-item">
+                <div className="atlas-light-header">
+                  <strong style={{ fontFamily: "var(--font-mono)", fontSize: "0.82rem" }}>
+                    {t.name}
+                  </strong>
+                  <span className="atlas-tag green">{t.permission_class}</span>
+                </div>
+                <p className="atlas-empty-desc">{t.description}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="atlas-briefing-list">
+            <h3 className="atlas-card-title" style={{ fontSize: "0.95rem" }}>
+              Approval Queue ({approvals.filter((a) => a.status === "pending").length} pending)
+            </h3>
+            {approvals.length === 0 ? (
+              <p className="atlas-empty-desc">No pending or recent action approvals.</p>
+            ) : (
+              approvals.map((appr) => (
+                <div key={appr.id} className="atlas-evidence-item">
+                  <div className="atlas-light-header">
+                    <span className="atlas-briefing-left">
+                      <strong style={{ fontFamily: "var(--font-mono)", fontSize: "0.82rem" }}>
+                        {appr.tool_name}
+                      </strong>
+                      <span className="atlas-tag">{appr.permission_class}</span>
+                    </span>
+                    <span className={`atlas-tag ${appr.status === "approved" ? "green" : "warm"}`}>
+                      {appr.status}
+                    </span>
+                  </div>
+                  <p className="atlas-tag-muted" style={{ marginTop: 6 }}>
+                    hash: {appr.payload_hash.slice(0, 16)}...
+                  </p>
+                  {appr.status === "pending" && (
+                    <div className="atlas-topbar-actions" style={{ marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="atlas-btn atlas-btn-light"
+                        style={{ padding: "5px 12px", fontSize: "0.76rem" }}
+                        disabled={decidingId === appr.id}
+                        onClick={() => void handleDecision(appr.id, "approve")}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="atlas-btn atlas-btn-elevated"
+                        style={{ padding: "5px 12px", fontSize: "0.76rem" }}
+                        disabled={decidingId === appr.id}
+                        onClick={() => void handleDecision(appr.id, "reject")}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          {auditEvents.length > 0 && (
+            <div className="atlas-briefing-list">
+              <h3 className="atlas-card-title" style={{ fontSize: "0.95rem" }}>
+                Recent Harness Audit Events ({auditEvents.length})
+              </h3>
+              {auditEvents.slice(0, 5).map((ev) => (
+                <div key={ev.id} className="atlas-briefing-row">
+                  <span className="atlas-briefing-left">
+                    <span className="atlas-tag">{ev.event_type}</span>
+                    <span className="atlas-empty-desc">{ev.summary}</span>
+                  </span>
+                  <span className={`atlas-tag ${ev.status === "success" ? "green" : "warm"}`}>
+                    {ev.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

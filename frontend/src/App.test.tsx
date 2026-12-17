@@ -897,4 +897,157 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       );
     });
   });
+
+  it("renders Agent Harness tools, approvals, and audit events in Settings in Phase 07", async () => {
+    const phase7Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-07",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        agent_harness: {
+          available: true,
+          phase: "Phase 07",
+          detail: "2 allow-listed read-only tools ready; external mutations disabled.",
+        },
+      },
+    };
+
+    let approvalStatus: "pending" | "approved" = "pending";
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase7Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/approvals/tools")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              tools: [
+                {
+                  name: "harness_echo_test",
+                  description: "Harmless echo tool.",
+                  permission_class: "read_only",
+                  timeout_seconds: 5,
+                  max_output_chars: 1024,
+                  idempotent: true,
+                  owner: "harness",
+                  input_json_schema: {},
+                },
+              ],
+              external_mutations_enabled: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/approvals/appr-1/approve") && init?.method === "POST") {
+        approvalStatus = "approved";
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "appr-1",
+              tool_name: "send_external_email",
+              permission_class: "external_write",
+              payload_json: { recipient: "peer@example.com" },
+              payload_hash: "a1b2c3d4e5f6a1b2c3d4",
+              status: "approved",
+              requested_by: "assistant",
+              created_at: "2026-12-17T12:00:00Z",
+              updated_at: "2026-12-17T12:01:00Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals/audit")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "aud-1",
+                  event_type: "tool.completed",
+                  tool_name: "harness_echo_test",
+                  status: "success",
+                  summary: "Executed 'harness_echo_test' cleanly.",
+                  created_at: "2026-12-17T12:00:00Z",
+                },
+              ],
+              total: 1,
+              limit: 10,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals")) {
+        const items = [
+          {
+            id: "appr-1",
+            tool_name: "send_external_email",
+            permission_class: "external_write",
+            payload_json: { recipient: "peer@example.com" },
+            payload_hash: "a1b2c3d4e5f6a1b2c3d4",
+            status: approvalStatus,
+            requested_by: "assistant",
+            created_at: "2026-12-17T12:00:00Z",
+            updated_at: "2026-12-17T12:00:00Z",
+          },
+        ];
+        const filtered = url.includes("status=pending")
+          ? items.filter((i) => i.status === "pending")
+          : items;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: filtered,
+              total: filtered.length,
+              limit: 15,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("1 approvals")).toBeInTheDocument();
+    });
+
+    const primaryNav = screen.getByRole("navigation", {
+      name: "Primary navigation",
+    });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("harness_echo_test")).toBeInTheDocument();
+      expect(screen.getByText("Approval Queue (1 pending)")).toBeInTheDocument();
+      expect(screen.getByText("external writes: disabled")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Approve$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Approval Queue (0 pending)")).toBeInTheDocument();
+      expect(screen.getByText("approved")).toBeInTheDocument();
+    });
+  });
 });
