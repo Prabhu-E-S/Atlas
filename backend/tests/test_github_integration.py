@@ -493,3 +493,130 @@ def test_github_sync_dedup_multi_repo_project_link_allowlist_and_agent(tmp_path:
     finally:
         app.state.agent_workflow_service.dispose()
         db_mgr.dispose()
+
+
+def test_classifier_redirects_specialist_tool_picks_to_project_agent(tmp_path: Path) -> None:
+    """If the classifier picks a specialist tool with guessed args, route cleanly to its agent."""
+    from app.workflows.nodes.intake import classify_request_node
+
+    db_url = f"sqlite+pysqlite:///{(tmp_path / 'gh_cls.db').as_posix()}"
+    _upgrade_head(db_url)
+    cfg = Settings(app_env="test", database_url=db_url, data_dir=tmp_path / "data")
+
+    captured_prompts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:4b-instruct"}]})
+        if request.url.path == "/api/chat":
+            body = json.loads(request.content.decode("utf-8"))
+            captured_prompts.append(str(body["messages"][0]["content"]))
+            # Simulate an LLM emitting a specialist tool directly with invalid guessed args
+            return httpx.Response(
+                200,
+                json={
+                    "message": {
+                        "role": "assistant",
+                        "content": json.dumps(
+                            {
+                                "intent": "workspace_read",
+                                "selected_agent": "assistant",
+                                "delegated_agents": [],
+                                "plan_steps": ["Read project status"],
+                                "tool_name": "read_project_status",
+                                "tool_arguments": {"bad_guessed_param": "atlas"},
+                            }
+                        ),
+                    },
+                    "done_reason": "stop",
+                    "eval_count": 12,
+                },
+            )
+        return httpx.Response(404)
+
+    client = OllamaClient(
+        base_url=cfg.ollama_base_url,
+        model=cfg.ollama_model,
+        transport=httpx.MockTransport(handler),
+    )
+    model_svc = ModelService(settings=cfg, provider=OllamaModelProvider(client, cfg.ollama_model))
+    app = create_app(cfg, model_service=model_svc)
+    try:
+        deps = WorkflowDependencies(
+            settings=cfg,
+            db_manager=app.state.db_manager,
+            model_service=model_svc,
+            conversation_service=app.state.conversation_service,
+            context_service=app.state.context_service,
+            retrieval_service=app.state.retrieval_service,
+            tool_registry=app.state.tool_registry,
+            tool_executor=app.state.tool_execution_service,
+        )
+        out = asyncio.run(
+            classify_request_node(
+                {
+                    "request_id": "req-cls-1",
+                    "run_id": "run-cls-1",
+                    "graph_thread_id": "thread-cls-1",
+                    "user_request": "Summarize my project status and open GitHub PRs",
+                    "step_count": 1,
+                },
+                deps,
+            )
+        )
+        assert out["requested_tool_name"] is None
+        assert out["requested_tool_args"] == {}
+        assert out["delegated_agents"] == ["project_agent"]
+        assert "read_project_status" not in (captured_prompts[0] if captured_prompts else "")
+
+        # Also verify get_workspace_overview with guessed args yields to project_agent cleanly
+        def overview_hijack_handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/api/chat":
+                return httpx.Response(
+                    200,
+                    json={
+                        "message": {
+                            "role": "assistant",
+                            "content": json.dumps(
+                                {
+                                    "intent": "workspace_read",
+                                    "selected_agent": "workspace_reader",
+                                    "delegated_agents": [],
+                                    "tool_name": "get_workspace_overview",
+                                    "tool_arguments": {"invalid_arg": "github"},
+                                }
+                            ),
+                        },
+                        "done_reason": "stop",
+                    },
+                )
+            return httpx.Response(404)
+
+        deps.model_service = ModelService(
+            settings=cfg,
+            provider=OllamaModelProvider(
+                OllamaClient(
+                    base_url=cfg.ollama_base_url,
+                    model=cfg.ollama_model,
+                    transport=httpx.MockTransport(overview_hijack_handler),
+                ),
+                cfg.ollama_model,
+            ),
+        )
+        out2 = asyncio.run(
+            classify_request_node(
+                {
+                    "request_id": "req-cls-2",
+                    "run_id": "run-cls-2",
+                    "graph_thread_id": "thread-cls-2",
+                    "user_request": "Summarize my project status and open GitHub PRs",
+                    "step_count": 1,
+                },
+                deps,
+            )
+        )
+        assert out2["requested_tool_name"] is None
+        assert out2["delegated_agents"] == ["project_agent"]
+    finally:
+        app.state.agent_workflow_service.dispose()
+        app.state.db_manager.dispose()

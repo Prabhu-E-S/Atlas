@@ -275,25 +275,34 @@ def build_default_tool_registry(
                     }
                 )
 
-            gh_stmt = (
-                select(SourceRecord)
-                .where(
-                    SourceRecord.source_type.in_(
-                        ("github", "github_repo", "github_issue", "github_pr", "github_commit")
-                    )
+            gh_rows: list[SourceRecord] = []
+            for gh_type, type_limit in (
+                ("github_pr", 5),
+                ("github_issue", 5),
+                ("github_repo", 4),
+                ("github", 4),
+                ("github_commit", 3),
+            ):
+                type_stmt = (
+                    select(SourceRecord)
+                    .where(SourceRecord.source_type == gh_type)
+                    .order_by(SourceRecord.observed_at.desc())
+                    .limit(type_limit)
                 )
-                .order_by(SourceRecord.observed_at.desc())
-                .limit(10)
-            )
-            for gh in session.scalars(gh_stmt).all():
+                gh_rows.extend(session.scalars(type_stmt).all())
+
+            for gh in gh_rows:
                 gh_ref = gh.uri or f"github://{gh.external_id}"
                 if gh_ref not in source_refs:
                     source_refs.append(gh_ref)
+                meta = gh.metadata_json or {}
                 github_sources.append(
                     {
                         "source_type": gh.source_type,
                         "external_id": gh.external_id,
                         "title": gh.title,
+                        "state": meta.get("state"),
+                        "repository": meta.get("repository"),
                         "freshness_status": gh.freshness_status,
                         "observed_at": gh.observed_at.isoformat(),
                         "ref": gh_ref,

@@ -81,7 +81,16 @@ def plan_delegated_agents(
     domain_signals: list[tuple[str, tuple[str, ...]]] = [
         (
             "project_agent",
-            ("project", "blocker", "blockers", "milestone", "github", "pull request", "repo"),
+            (
+                "project",
+                "blocker",
+                "blockers",
+                "milestone",
+                "github",
+                "pull request",
+                "prs",
+                "repo",
+            ),
         ),
         (
             "research_agent",
