@@ -10,6 +10,7 @@ from app.api.v1 import (
     conversations,
     documents,
     github,
+    google,
     projects,
     system,
     tasks,
@@ -26,4 +27,5 @@ api_v1_router.include_router(documents.router)
 api_v1_router.include_router(approvals.router)
 api_v1_router.include_router(agent_runs.router)
 api_v1_router.include_router(github.router)
+api_v1_router.include_router(google.router)
 

@@ -106,9 +106,12 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
 
     fireEvent.click(within(primaryNav).getByRole("link", { name: /Inbox/i }));
     expect(screen.getByRole("heading", { name: "Inbox" })).toBeInTheDocument();
-    expect(screen.getByText(/Not Implemented Yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/No Gmail account connected/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Back to Overview/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Connect Google in Settings/i }));
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Overview/i }));
     expect(screen.getByText("Daily Briefing")).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -1706,6 +1709,491 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(
         screen.getByText("[alice/atlas PR #7] Implement read-only sync"),
       ).toBeInTheDocument();
+    });
+  });
+
+  it("supports Phase 11 Google OAuth PKCE settings, Inbox proposed tasks confirmation, and Calendar overlap view", async () => {
+    const phase11Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-11",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: { available: true, phase: "Phase 05", detail: "Ready" },
+        agent_harness: { available: true, phase: "Phase 07", detail: "14 read-only tools ready" },
+        integrations: {
+          available: true,
+          phase: "Phase 11",
+          detail: "Read-only GitHub PAT, Gmail OAuth PKCE, and Google Calendar integrations ready.",
+        },
+      },
+    };
+
+    const projItem = {
+      id: "proj-g-1",
+      name: "Atlas Core",
+      status: "active",
+      description: "Core workspace project",
+      review_status: "clear",
+      task_count: 0,
+      open_task_count: 0,
+      created_at: "2026-12-18T00:00:00Z",
+      updated_at: "2026-12-18T00:00:00Z",
+      evidence: [],
+    };
+
+    let clientConfigured = false;
+    let googleConnected = false;
+    let synced = false;
+    let proposalConfirmed = false;
+    let linkedEmailProject: string | null = null;
+    let linkedEventProject: string | null = null;
+
+    const currentGoogleStatus = () => ({
+      connected: googleConnected,
+      status: googleConnected ? "connected" : "disconnected",
+      client_configured: clientConfigured,
+      client_id_hint: clientConfigured ? "••••7890" : null,
+      redirect_uri: "http://127.0.0.1:8000/api/v1/integrations/google/oauth/callback",
+      account_email: googleConnected ? "alice@example.com" : null,
+      auth_mode: "oauth_pkce_readonly",
+      credential_hint: googleConnected ? "••••tok9" : null,
+      credential_backend: "windows_credential_manager",
+      granted_scopes: googleConnected
+        ? [
+            "https://www.googleapis.com/auth/gmail.readonly",
+            "https://www.googleapis.com/auth/calendar.readonly",
+            "https://www.googleapis.com/auth/userinfo.email",
+          ]
+        : [],
+      gmail_cursor_present: synced,
+      calendar_cursor_present: synced,
+      synced_email_count: synced ? 1 : 0,
+      synced_event_count: synced ? 2 : 0,
+      pending_proposed_task_count: synced && !proposalConfirmed ? 1 : 0,
+      stale: false,
+      permissions_guidance: [
+        "Read-only scopes strictly enforced: gmail.readonly, calendar.readonly, userinfo.email.",
+        "Testing-mode warning: unverified Google OAuth apps expire refresh tokens after 7 days.",
+      ],
+    });
+
+    const openSpy = vi.fn(() => null);
+    vi.stubGlobal("open", openSpy);
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase11Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/approvals/tools")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              tools: [
+                {
+                  name: "search_email_metadata",
+                  description: "Read-only email search",
+                  permission_class: "read_only",
+                },
+              ],
+              external_mutations_enabled: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/approvals/audit")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ items: [], total: 0 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/approvals")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 15, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/github/status")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              connected: false,
+              status: "disconnected",
+              auth_mode: "fine_grained_pat",
+              credential_backend: "windows_credential_manager",
+              discovered_repo_count: 0,
+              selected_repo_count: 0,
+              synced_repo_count: 0,
+              stale: false,
+              permissions_guidance: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/repositories")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ items: [], total: 0, selected_count: 0 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/integrations/github/sync-runs")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 10, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/google/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(currentGoogleStatus()), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/google/config") && init?.method === "POST") {
+        clientConfigured = true;
+        return Promise.resolve(
+          new Response(JSON.stringify(currentGoogleStatus()), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/google/oauth/start") && init?.method === "POST") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=pkce_s1",
+              state: "pkce_s1",
+              redirect_uri: "http://127.0.0.1:8000/api/v1/integrations/google/oauth/callback",
+              scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
+              code_challenge_method: "S256",
+              expires_at: "2026-12-18T12:00:00Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/google/oauth/callback") && init?.method === "POST") {
+        googleConnected = true;
+        return Promise.resolve(
+          new Response(JSON.stringify(currentGoogleStatus()), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/google/sync") && init?.method === "POST") {
+        synced = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              status: currentGoogleStatus(),
+              runs: [
+                {
+                  id: "grun-1",
+                  provider: "gmail",
+                  sync_scope: "gmail:inbox",
+                  status: "completed",
+                  sync_mode: "initial",
+                  items_fetched: 1,
+                  items_upserted: 1,
+                  items_skipped: 0,
+                  proposed_tasks_created: 1,
+                  started_at: "2026-12-18T10:00:00Z",
+                  completed_at: "2026-12-18T10:00:01Z",
+                },
+              ],
+              proposed_tasks_created: 1,
+              warnings: [],
+              details: {},
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/google/messages/") && init?.method === "PUT") {
+        linkedEmailProject = "proj-g-1";
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              source_record_id: "src-g-1",
+              external_id: "msg-101",
+              subject: "Phase 11 Q4 Review",
+              sender: "lead@example.com",
+              recipients: ["alice@example.com"],
+              received_at: "2026-12-18T09:00:00Z",
+              snippet: "Please review Q4 deliverables by Friday.",
+              body_excerpt: "Please review Q4 deliverables by Friday.",
+              labels: ["INBOX", "UNREAD"],
+              has_attachments: false,
+              is_unread: true,
+              linked_project_id: linkedEmailProject,
+              linked_project_name: "Atlas Core",
+              freshness_status: "current",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/google/messages")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: synced
+                ? [
+                    {
+                      source_record_id: "src-g-1",
+                      external_id: "msg-101",
+                      subject: "Phase 11 Q4 Review",
+                      sender: "lead@example.com",
+                      recipients: ["alice@example.com"],
+                      received_at: "2026-12-18T09:00:00Z",
+                      snippet: "Please review Q4 deliverables by Friday.",
+                      body_excerpt: "Please review Q4 deliverables by Friday.",
+                      labels: ["INBOX", "UNREAD"],
+                      has_attachments: false,
+                      is_unread: true,
+                      linked_project_id: linkedEmailProject,
+                      linked_project_name: linkedEmailProject ? "Atlas Core" : null,
+                      suggested_project_id: "proj-g-1",
+                      suggested_project_name: "Atlas Core",
+                      match_reason: "Matched project name 'Atlas Core'.",
+                      html_url: "https://mail.google.com/mail/u/0/#all/msg-101",
+                      freshness_status: "current",
+                    },
+                  ]
+                : [],
+              total: synced ? 1 : 0,
+              pending_proposed_count: synced && !proposalConfirmed ? 1 : 0,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/integrations/google/proposed-tasks/prop-1/confirm")) {
+        proposalConfirmed = true;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "prop-1",
+              source_record_id: "src-g-1",
+              message_external_id: "msg-101",
+              subject: "Phase 11 Q4 Review",
+              proposed_title: "Review Q4 deliverables",
+              suggested_priority: "high",
+              suggested_project_id: "proj-g-1",
+              suggested_project_name: "Atlas Core",
+              match_reason: "Matched project name 'Atlas Core'.",
+              confidence: 0.85,
+              extraction_method: "rule_extracted",
+              evidence_excerpt: "Please review Q4 deliverables by Friday.",
+              status: "confirmed",
+              confirmed_task_id: "task-conf-1",
+              created_at: "2026-12-18T09:01:00Z",
+              updated_at: "2026-12-18T09:02:00Z",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/google/proposed-tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items:
+                synced && !proposalConfirmed
+                  ? [
+                      {
+                        id: "prop-1",
+                        source_record_id: "src-g-1",
+                        message_external_id: "msg-101",
+                        subject: "Phase 11 Q4 Review",
+                        proposed_title: "Review Q4 deliverables",
+                        suggested_priority: "high",
+                        suggested_project_id: "proj-g-1",
+                        suggested_project_name: "Atlas Core",
+                        match_reason: "Matched project name 'Atlas Core'.",
+                        confidence: 0.85,
+                        extraction_method: "rule_extracted",
+                        evidence_excerpt: "Please review Q4 deliverables by Friday.",
+                        status: "pending",
+                        created_at: "2026-12-18T09:01:00Z",
+                        updated_at: "2026-12-18T09:01:00Z",
+                      },
+                    ]
+                  : [],
+              total: synced && !proposalConfirmed ? 1 : 0,
+              pending_count: synced && !proposalConfirmed ? 1 : 0,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/google/calendar/events/") && init?.method === "PUT") {
+        linkedEventProject = "proj-g-1";
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "ev-1",
+              external_id: "gcal-ev-1",
+              title: "Architecture Sync",
+              start_at: "2026-12-19T14:00:00Z",
+              end_at: "2026-12-19T15:00:00Z",
+              timezone: "America/New_York",
+              is_all_day: false,
+              recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO",
+              status: "confirmed",
+              attendees: ["alice@example.com"],
+              linked_project_id: linkedEventProject,
+              linked_project_name: "Atlas Core",
+              has_conflict: true,
+              conflict_event_ids: ["ev-2"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/integrations/google/calendar/events")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: synced
+                ? [
+                    {
+                      id: "ev-1",
+                      external_id: "gcal-ev-1",
+                      title: "Architecture Sync",
+                      start_at: "2026-12-19T14:00:00Z",
+                      end_at: "2026-12-19T15:00:00Z",
+                      timezone: "America/New_York",
+                      is_all_day: false,
+                      recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO",
+                      status: "confirmed",
+                      attendees: ["alice@example.com"],
+                      linked_project_id: linkedEventProject,
+                      linked_project_name: linkedEventProject ? "Atlas Core" : null,
+                      has_conflict: true,
+                      conflict_event_ids: ["ev-2"],
+                    },
+                    {
+                      id: "ev-2",
+                      external_id: "gcal-ev-2",
+                      title: "Release Day",
+                      start_at: "2026-12-20T00:00:00Z",
+                      end_at: "2026-12-21T00:00:00Z",
+                      timezone: "UTC",
+                      is_all_day: true,
+                      status: "confirmed",
+                      attendees: [],
+                      has_conflict: false,
+                      conflict_event_ids: [],
+                    },
+                  ]
+                : [],
+              total: synced ? 2 : 0,
+              conflict_count: synced ? 1 : 0,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [projItem], total: 1, limit: 50, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ items: [], total: 0, limit: 5, offset: 0, has_more: false }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Google integration")).toBeInTheDocument();
+      expect(screen.getByText(/expire refresh tokens after 7 days/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Google OAuth Client ID"), {
+      target: { value: "client-id-1234567890.apps.googleusercontent.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save OAuth Client/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Authorize Google/i })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Authorize Google/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Google OAuth callback code or URL")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Google OAuth callback code or URL"), {
+      target: { value: "http://127.0.0.1:8000/api/v1/integrations/google/oauth/callback?code=auth_code_1&state=pkce_s1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Complete Sign-In/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/alice@example\.com/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Sync Gmail & Calendar/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Google sync summary")).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Inbox/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Review Q4 deliverables")).toBeInTheDocument();
+      expect(screen.getAllByText(/Phase 11 Q4 Review/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/untrusted external input/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("button", { name: /Sync Primary Inbox/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Full Resync/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Confirm Task/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Confirmed task "Review Q4 deliverables"/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Calendar/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Architecture Sync")).toBeInTheDocument();
+      expect(screen.getByText("Overlap Conflict")).toBeInTheDocument();
+      expect(screen.getByText(/RRULE:FREQ=WEEKLY;BYDAY=MO/)).toBeInTheDocument();
+      expect(screen.getAllByText(/All Day/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 });

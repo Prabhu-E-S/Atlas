@@ -1651,3 +1651,365 @@ export async function fetchProjectGitHubActivity(
   );
   return data;
 }
+
+export interface GoogleStatusResponse {
+  connected: boolean;
+  status: "connected" | "disconnected" | "error" | "stale";
+  client_configured: boolean;
+  client_id_hint?: string | null;
+  redirect_uri?: string | null;
+  account_email?: string | null;
+  auth_mode: string;
+  credential_hint?: string | null;
+  credential_backend: string;
+  granted_scopes: string[];
+  token_expires_at?: string | null;
+  gmail_cursor_present: boolean;
+  calendar_cursor_present: boolean;
+  synced_email_count: number;
+  synced_event_count: number;
+  pending_proposed_task_count: number;
+  stale: boolean;
+  last_validated_at?: string | null;
+  last_synced_at?: string | null;
+  last_error?: string | null;
+  permissions_guidance: string[];
+}
+
+export interface GoogleOAuthStartResponse {
+  authorization_url: string;
+  state: string;
+  redirect_uri: string;
+  scopes: string[];
+  code_challenge_method: "S256";
+  expires_at: string;
+}
+
+export interface GoogleEmailMessageRecord {
+  source_record_id: string;
+  external_id: string;
+  thread_id?: string | null;
+  subject: string;
+  sender: string;
+  recipients: string[];
+  received_at?: string | null;
+  snippet: string;
+  body_excerpt: string;
+  labels: string[];
+  has_attachments: boolean;
+  is_unread: boolean;
+  linked_project_id?: string | null;
+  linked_project_name?: string | null;
+  suggested_project_id?: string | null;
+  suggested_project_name?: string | null;
+  match_reason?: string | null;
+  html_url?: string | null;
+  freshness_status: string;
+}
+
+export interface GoogleEmailListResponse {
+  items: GoogleEmailMessageRecord[];
+  total: number;
+  pending_proposed_count: number;
+}
+
+export interface ProposedTaskRecord {
+  id: string;
+  source_record_id: string;
+  message_external_id: string;
+  subject: string;
+  proposed_title: string;
+  proposed_description?: string | null;
+  suggested_due_at?: string | null;
+  suggested_priority: "low" | "medium" | "high" | "urgent";
+  suggested_project_id?: string | null;
+  suggested_project_name?: string | null;
+  match_reason?: string | null;
+  confidence: number;
+  extraction_method: string;
+  evidence_excerpt: string;
+  status: "pending" | "confirmed" | "dismissed";
+  confirmed_task_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProposedTaskListResponse {
+  items: ProposedTaskRecord[];
+  total: number;
+  pending_count: number;
+}
+
+export interface GoogleCalendarEventRecord {
+  id: string;
+  source_record_id?: string | null;
+  external_id: string;
+  title: string;
+  description?: string | null;
+  start_at: string;
+  end_at: string;
+  timezone?: string | null;
+  is_all_day: boolean;
+  location?: string | null;
+  html_url?: string | null;
+  recurrence_rule?: string | null;
+  status: string;
+  attendees: string[];
+  linked_project_id?: string | null;
+  linked_project_name?: string | null;
+  suggested_project_id?: string | null;
+  suggested_project_name?: string | null;
+  match_reason?: string | null;
+  has_conflict: boolean;
+  conflict_event_ids: string[];
+}
+
+export interface GoogleCalendarEventListResponse {
+  items: GoogleCalendarEventRecord[];
+  total: number;
+  conflict_count: number;
+}
+
+export interface GoogleSyncRunRecord {
+  id: string;
+  provider: string;
+  sync_scope?: string | null;
+  status: "running" | "completed" | "partial" | "failed" | "rate_limited";
+  sync_mode: string;
+  items_fetched: number;
+  items_upserted: number;
+  items_skipped: number;
+  items_removed?: number;
+  proposed_tasks_created: number;
+  error_code?: string | null;
+  error_detail?: string | null;
+  started_at: string;
+  completed_at?: string | null;
+}
+
+export interface GoogleSyncExecutionResponse {
+  status: GoogleStatusResponse;
+  runs: GoogleSyncRunRecord[];
+  proposed_tasks_created: number;
+  warnings: string[];
+  details: Record<string, unknown>;
+}
+
+export async function fetchGoogleStatus(
+  options: RequestOptions = {},
+): Promise<GoogleStatusResponse> {
+  const { data } = await requestJson<GoogleStatusResponse>(
+    "/api/v1/integrations/google/status",
+    options,
+  );
+  return data;
+}
+
+export async function saveGoogleClientConfig(
+  payload: { client_id: string; client_secret?: string; redirect_uri?: string },
+  options: RequestOptions = {},
+): Promise<GoogleStatusResponse> {
+  const { data } = await requestJson<GoogleStatusResponse>(
+    "/api/v1/integrations/google/config",
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function startGoogleOAuth(
+  payload: { scopes?: string[]; redirect_uri?: string } = {},
+  options: RequestOptions = {},
+): Promise<GoogleOAuthStartResponse> {
+  const { data } = await requestJson<GoogleOAuthStartResponse>(
+    "/api/v1/integrations/google/oauth/start",
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function finishGoogleOAuthCallback(
+  payload: { code: string; state: string; redirect_uri?: string },
+  options: RequestOptions = {},
+): Promise<GoogleStatusResponse> {
+  const { data } = await requestJson<GoogleStatusResponse>(
+    "/api/v1/integrations/google/oauth/callback",
+    {
+      timeoutMs: 25000,
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function disconnectGoogle(
+  clearClientConfig = false,
+  options: RequestOptions = {},
+): Promise<GoogleStatusResponse> {
+  const { data } = await requestJson<GoogleStatusResponse>(
+    "/api/v1/integrations/google/disconnect",
+    {
+      ...options,
+      method: "POST",
+      body: { clear_client_config: clearClientConfig },
+    },
+  );
+  return data;
+}
+
+export async function syncGoogleSources(
+  payload: {
+    sync_gmail?: boolean;
+    sync_calendar?: boolean;
+    full_resync?: boolean;
+    max_messages?: number;
+  } = {},
+  options: RequestOptions = {},
+): Promise<GoogleSyncExecutionResponse> {
+  const { data } = await requestJson<GoogleSyncExecutionResponse>(
+    "/api/v1/integrations/google/sync",
+    {
+      timeoutMs: 45000,
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function fetchGoogleMessages(
+  params: { project_id?: string; query?: string; limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<GoogleEmailListResponse> {
+  const qs = new URLSearchParams();
+  if (params.project_id) qs.set("project_id", params.project_id);
+  if (params.query) qs.set("query", params.query);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const { data } = await requestJson<GoogleEmailListResponse>(
+    `/api/v1/integrations/google/messages${suffix}`,
+    options,
+  );
+  return data;
+}
+
+export async function linkGoogleEmailToProject(
+  sourceRecordId: string,
+  projectId: string | null,
+  options: RequestOptions = {},
+): Promise<GoogleEmailMessageRecord> {
+  const { data } = await requestJson<GoogleEmailMessageRecord>(
+    `/api/v1/integrations/google/messages/${encodeURIComponent(sourceRecordId)}/project`,
+    {
+      ...options,
+      method: "PUT",
+      body: { project_id: projectId },
+    },
+  );
+  return data;
+}
+
+export async function fetchProposedTasks(
+  params: { status_filter?: string; limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<ProposedTaskListResponse> {
+  const qs = new URLSearchParams();
+  if (params.status_filter) qs.set("status_filter", params.status_filter);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const { data } = await requestJson<ProposedTaskListResponse>(
+    `/api/v1/integrations/google/proposed-tasks${suffix}`,
+    options,
+  );
+  return data;
+}
+
+export async function confirmProposedTask(
+  proposedTaskId: string,
+  payload: {
+    title?: string;
+    description?: string;
+    priority?: "low" | "medium" | "high" | "urgent";
+    due_at?: string;
+    project_id?: string | null;
+  } = {},
+  options: RequestOptions = {},
+): Promise<ProposedTaskRecord> {
+  const { data } = await requestJson<ProposedTaskRecord>(
+    `/api/v1/integrations/google/proposed-tasks/${encodeURIComponent(proposedTaskId)}/confirm`,
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function dismissProposedTask(
+  proposedTaskId: string,
+  options: RequestOptions = {},
+): Promise<ProposedTaskRecord> {
+  const { data } = await requestJson<ProposedTaskRecord>(
+    `/api/v1/integrations/google/proposed-tasks/${encodeURIComponent(proposedTaskId)}/dismiss`,
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+  return data;
+}
+
+export async function fetchGoogleCalendarEvents(
+  params: {
+    start_after?: string;
+    end_before?: string;
+    project_id?: string;
+    include_cancelled?: boolean;
+    limit?: number;
+  } = {},
+  options: RequestOptions = {},
+): Promise<GoogleCalendarEventListResponse> {
+  const qs = new URLSearchParams();
+  if (params.start_after) qs.set("start_after", params.start_after);
+  if (params.end_before) qs.set("end_before", params.end_before);
+  if (params.project_id) qs.set("project_id", params.project_id);
+  if (params.include_cancelled !== undefined) {
+    qs.set("include_cancelled", String(params.include_cancelled));
+  }
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const { data } = await requestJson<GoogleCalendarEventListResponse>(
+    `/api/v1/integrations/google/calendar/events${suffix}`,
+    options,
+  );
+  return data;
+}
+
+export async function linkGoogleEventToProject(
+  eventId: string,
+  projectId: string | null,
+  options: RequestOptions = {},
+): Promise<GoogleCalendarEventRecord> {
+  const { data } = await requestJson<GoogleCalendarEventRecord>(
+    `/api/v1/integrations/google/calendar/events/${encodeURIComponent(eventId)}/project`,
+    {
+      ...options,
+      method: "PUT",
+      body: { project_id: projectId },
+    },
+  );
+  return data;
+}

@@ -675,8 +675,10 @@ def build_default_tool_registry(
     )
 
     from app.harness.tools.github_tools import register_github_tools
+    from app.harness.tools.google_tools import register_google_tools
 
     register_github_tools(registry, db_manager)
+    register_google_tools(registry, db_manager)
 
     registry.freeze()
     return registry

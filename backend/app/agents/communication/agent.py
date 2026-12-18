@@ -27,7 +27,13 @@ COMMUNICATION_AGENT_SPEC = AgentSpec(
     ),
     input_schema=AgentTaskInput,
     output_schema=StructuredAgentOutput,
-    allowed_tool_names=frozenset({"read_communication_records"}),
+    allowed_tool_names=frozenset(
+        {
+            "read_communication_records",
+            "search_email_metadata",
+            "get_email_message_detail",
+        }
+    ),
     context_requirements=AgentContextRequirements(
         allowed_entity_types=frozenset({"source_record", "person"}),
         allowed_source_types=frozenset({"gmail", "email", "message", "communication"}),

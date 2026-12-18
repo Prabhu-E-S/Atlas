@@ -98,7 +98,20 @@ def plan_delegated_agents(
         ),
         (
             "planning_agent",
-            ("plan", "prioritize", "priority", "deadline", "deadlines", "schedule", "calendar"),
+            (
+                "plan",
+                "prioritize",
+                "priority",
+                "deadline",
+                "deadlines",
+                "schedule",
+                "calendar",
+                "meeting",
+                "meetings",
+                "availability",
+                "free window",
+                "free slot",
+            ),
         ),
         (
             "communication_agent",

@@ -20,6 +20,7 @@ class DatabaseHealthStatus(BaseModel):
     workflows_schema_ready: bool = False
     agents_schema_ready: bool = False
     github_schema_ready: bool = False
+    google_schema_ready: bool = False
     detail: str
 
 

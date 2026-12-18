@@ -24,7 +24,11 @@ _SPECIALIST_TOOL_TO_AGENT: dict[str, str] = {
     "get_pull_request_summary": "project_agent",
     "search_research_documents": "research_agent",
     "query_planning_schedule": "planning_agent",
+    "list_calendar_events": "planning_agent",
+    "find_schedule_windows": "planning_agent",
     "read_communication_records": "communication_agent",
+    "search_email_metadata": "communication_agent",
+    "get_email_message_detail": "communication_agent",
 }
 _UTILITY_READ_TOOLS = frozenset({"harness_echo_test", "get_workspace_overview"})
 

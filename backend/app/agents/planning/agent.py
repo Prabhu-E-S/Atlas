@@ -27,10 +27,18 @@ PLANNING_AGENT_SPEC = AgentSpec(
     ),
     input_schema=AgentTaskInput,
     output_schema=StructuredAgentOutput,
-    allowed_tool_names=frozenset({"query_planning_schedule"}),
+    allowed_tool_names=frozenset(
+        {
+            "query_planning_schedule",
+            "list_calendar_events",
+            "find_schedule_windows",
+        }
+    ),
     context_requirements=AgentContextRequirements(
         allowed_entity_types=frozenset({"task", "calendar_event", "project", "decision"}),
-        allowed_source_types=frozenset({"calendar", "manual", "local", "task", "github"}),
+        allowed_source_types=frozenset(
+            {"calendar", "google_calendar", "manual", "local", "task", "github"}
+        ),
         include_documents=False,
         max_entities=10,
         max_document_matches=0,

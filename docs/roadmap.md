@@ -12,7 +12,7 @@
 | 08 | LangGraph orchestration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 09 | Specialized agents | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 10 | GitHub integration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
-| 11 | Gmail and Google Calendar integration | Pending |
+| 11 | Gmail and Google Calendar integration | Implemented (verified locally, uncommitted on `dev-prabhu`) |
 | 12 | Controlled task execution | Pending |
 | 13 | Proactive intelligence and scheduling | Pending |
 | 14 | Security, privacy and reliability | Pending |

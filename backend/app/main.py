@@ -20,8 +20,12 @@ from app.documents.retrieval_service import RetrievalService
 from app.harness.approval_service import ApprovalService
 from app.harness.executor import ToolExecutionService
 from app.harness.registry import ToolRegistry, build_default_tool_registry
+from app.integrations.calendar.sync import GoogleCalendarSyncService
 from app.integrations.github.sync import GitHubSyncService
+from app.integrations.gmail.sync import GmailSyncService
+from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.services.action_extraction import ActionExtractionService
 from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -63,6 +67,10 @@ def create_app(
     tool_registry: ToolRegistry | None = None,
     checkpointer_manager: WorkflowCheckpointerManager | None = None,
     github_sync_service: GitHubSyncService | None = None,
+    google_oauth_service: GoogleOAuthService | None = None,
+    gmail_sync_service: GmailSyncService | None = None,
+    google_calendar_sync_service: GoogleCalendarSyncService | None = None,
+    action_extraction_service: ActionExtractionService | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
@@ -132,6 +140,29 @@ def create_app(
     application.state.github_sync_service = github_sync_service or GitHubSyncService(
         settings=cfg,
         db_manager=managed_db,
+    )
+    resolved_google_oauth = google_oauth_service or GoogleOAuthService(
+        settings=cfg,
+        db_manager=managed_db,
+    )
+    resolved_actions = action_extraction_service or ActionExtractionService(
+        db_manager=managed_db,
+    )
+    application.state.google_oauth_service = resolved_google_oauth
+    application.state.action_extraction_service = resolved_actions
+    application.state.gmail_sync_service = gmail_sync_service or GmailSyncService(
+        settings=cfg,
+        db_manager=managed_db,
+        oauth_service=resolved_google_oauth,
+        action_service=resolved_actions,
+    )
+    application.state.google_calendar_sync_service = (
+        google_calendar_sync_service
+        or GoogleCalendarSyncService(
+            settings=cfg,
+            db_manager=managed_db,
+            oauth_service=resolved_google_oauth,
+        )
     )
 
     workflow_deps = WorkflowDependencies(

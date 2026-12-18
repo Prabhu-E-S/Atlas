@@ -11,6 +11,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -191,6 +192,64 @@ class ExternalObjectMap(Base):
     )
     last_synced_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class ProposedTask(Base):
+    """Evidence-linked candidate task extracted from read-only emails awaiting user confirmation."""
+
+    __tablename__ = "proposed_tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'dismissed')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "suggested_priority IN ('low', 'medium', 'high', 'urgent')",
+            name="priority_valid",
+        ),
+        Index("ix_proposed_tasks_status_created", "status", "created_at"),
+        Index("ix_proposed_tasks_source", "source_record_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    source_record_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("source_records.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    message_external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    proposed_title: Mapped[str] = mapped_column(String(300), nullable=False)
+    proposed_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    suggested_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    suggested_priority: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="medium"
+    )
+    suggested_project_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("projects.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    match_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.6)
+    extraction_method: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="rule_extracted"
+    )
+    evidence_excerpt: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    confirmed_task_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tasks.id", ondelete="SET NULL"),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
