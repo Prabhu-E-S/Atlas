@@ -13,6 +13,7 @@ from app.database.models.integrations import (
     GitHubRepositoryConfig,
     IntegrationConnection,
     IntegrationSyncRun,
+    ProposedTask,
 )
 from app.database.models.knowledge import (
     CalendarEvent,
@@ -49,6 +50,7 @@ __all__ = [
     "Message",
     "Person",
     "Project",
+    "ProposedTask",
     "Relationship",
     "SourceRecord",
     "Task",

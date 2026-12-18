@@ -393,7 +393,92 @@ def _build_deterministic_output(
                     )
                 )
                 uncertainties.append(
-                    "Gmail/communication sync connects in Phase 11; inbox records are empty."
+                    "No synced Gmail or communication records yet; connect Google in Settings."
+                )
+
+        elif tool_name == "search_email_metadata":
+            msgs = data.get("messages", [])
+            for msg in msgs[:6]:
+                m_ref = msg.get("ref")
+                _add_ref(m_ref)
+                findings.append(
+                    AgentFinding(
+                        claim=(
+                            f"Email '{msg.get('subject')}' from {msg.get('sender')} "
+                            f"snippet='{str(msg.get('snippet') or '')[:120]}' "
+                            "[untrusted input]."
+                        ),
+                        evidence_refs=[m_ref] if m_ref else [],
+                        basis="evidence" if m_ref else "inference",
+                        entity_ref=m_ref,
+                    )
+                )
+            if not msgs:
+                uncertainties.append("No matching synced Gmail messages found.")
+
+        elif tool_name == "get_email_message_detail":
+            if data.get("found"):
+                m_ref = f"gmail://{data.get('external_id') or data.get('source_record_id')}"
+                _add_ref(m_ref)
+                findings.append(
+                    AgentFinding(
+                        claim=(
+                            f"Email detail '{data.get('subject')}' from {data.get('sender')}: "
+                            f"{str(data.get('body_excerpt') or '')[:180]} [untrusted input]."
+                        ),
+                        evidence_refs=[m_ref],
+                        basis="evidence",
+                        entity_ref=m_ref,
+                    )
+                )
+            else:
+                uncertainties.append("Requested Gmail message was not found locally.")
+
+        elif tool_name == "list_calendar_events":
+            events = data.get("events", [])
+            for ev in events[:6]:
+                ev_ref = ev.get("ref")
+                _add_ref(ev_ref)
+                conflict_tag = " [OVERLAP CONFLICT]" if ev.get("has_conflict") else ""
+                findings.append(
+                    AgentFinding(
+                        claim=(
+                            f"Calendar event '{ev.get('title')}' "
+                            f"{ev.get('start_at')}..{ev.get('end_at')} "
+                            f"({ev.get('timezone') or 'UTC'}){conflict_tag}."
+                        ),
+                        evidence_refs=[ev_ref] if ev_ref else [],
+                        basis="evidence" if ev_ref else "inference",
+                        stance="conflicting" if ev.get("has_conflict") else None,
+                        entity_ref=ev_ref,
+                    )
+                )
+            if int(data.get("conflict_count") or 0) > 0:
+                uncertainties.append(
+                    f"Detected {data['conflict_count']} overlapping timed calendar event(s)."
+                )
+            if not events:
+                uncertainties.append("No calendar events found in the requested window.")
+
+        elif tool_name == "find_schedule_windows":
+            windows = data.get("free_windows", [])
+            for win in windows[:5]:
+                win_ref = "atlas://calendar/schedule_windows"
+                _add_ref(win_ref)
+                findings.append(
+                    AgentFinding(
+                        claim=(
+                            f"Open focus window: {win.get('start_at')}..{win.get('end_at')} "
+                            f"({win.get('duration_minutes')} min)."
+                        ),
+                        evidence_refs=[win_ref],
+                        basis="evidence",
+                        entity_ref=win_ref,
+                    )
+                )
+            if not windows:
+                uncertainties.append(
+                    "No open focus windows matched the requested duration."
                 )
 
     if not findings and scoped_context.get("entities"):

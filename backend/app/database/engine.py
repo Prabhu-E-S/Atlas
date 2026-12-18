@@ -144,6 +144,11 @@ class DatabaseManager:
                     if "agent_runs" in tables
                     else set()
                 )
+                calendar_cols = (
+                    {col["name"] for col in inspector.get_columns("calendar_events")}
+                    if "calendar_events" in tables
+                    else set()
+                )
         except SQLAlchemyError:
             return DatabaseHealthStatus(
                 status="unavailable",
@@ -154,6 +159,7 @@ class DatabaseManager:
                 workflows_schema_ready=False,
                 agents_schema_ready=False,
                 github_schema_ready=False,
+                google_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -189,6 +195,11 @@ class DatabaseManager:
             "integration_sync_runs",
             "external_object_map",
         } <= tables
+        has_google_schema = (
+            has_github_schema
+            and {"proposed_tasks"} <= tables
+            and {"html_url", "recurrence_rule", "status"} <= calendar_cols
+        )
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -200,6 +211,7 @@ class DatabaseManager:
                 workflows_schema_ready=False,
                 agents_schema_ready=False,
                 github_schema_ready=False,
+                google_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
@@ -213,8 +225,21 @@ class DatabaseManager:
             and has_workflows_schema
             and has_agents_schema
             and has_github_schema
+            and has_google_schema
         ):
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif (
+            has_context_schema
+            and has_documents_schema
+            and has_harness_schema
+            and has_workflows_schema
+            and has_agents_schema
+            and has_github_schema
+        ):
+            detail = (
+                "PostgreSQL connected (GitHub ready; "
+                "run alembic upgrade head for Gmail/Calendar integration)."
+            )
         elif (
             has_context_schema
             and has_documents_schema
@@ -258,6 +283,7 @@ class DatabaseManager:
             workflows_schema_ready=has_workflows_schema,
             agents_schema_ready=has_agents_schema,
             github_schema_ready=has_github_schema,
+            google_schema_ready=has_google_schema,
             detail=detail,
         )
 

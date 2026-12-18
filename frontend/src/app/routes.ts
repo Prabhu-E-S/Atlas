@@ -64,7 +64,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Inbox",
     group: "WORKSPACE",
     phase: "Phase 11",
-    implemented: false,
+    implemented: true,
     summary: "Read-only email triage and extracted action candidates.",
   },
   {
@@ -73,7 +73,7 @@ export const APP_ROUTES: AppRoute[] = [
     label: "Calendar",
     group: "WORKSPACE",
     phase: "Phase 11",
-    implemented: false,
+    implemented: true,
     summary: "Upcoming events, deadlines, and schedule conflicts.",
   },
   {

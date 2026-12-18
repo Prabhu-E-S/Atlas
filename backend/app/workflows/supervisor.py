@@ -81,7 +81,16 @@ def plan_delegated_agents(
     domain_signals: list[tuple[str, tuple[str, ...]]] = [
         (
             "project_agent",
-            ("project", "blocker", "blockers", "milestone", "github", "pull request", "repo"),
+            (
+                "project",
+                "blocker",
+                "blockers",
+                "milestone",
+                "github",
+                "pull request",
+                "prs",
+                "repo",
+            ),
         ),
         (
             "research_agent",
@@ -89,7 +98,20 @@ def plan_delegated_agents(
         ),
         (
             "planning_agent",
-            ("plan", "prioritize", "priority", "deadline", "deadlines", "schedule", "calendar"),
+            (
+                "plan",
+                "prioritize",
+                "priority",
+                "deadline",
+                "deadlines",
+                "schedule",
+                "calendar",
+                "meeting",
+                "meetings",
+                "availability",
+                "free window",
+                "free slot",
+            ),
         ),
         (
             "communication_agent",

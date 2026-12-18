@@ -232,6 +232,10 @@ class CalendarEvent(Base):
     timezone_name: Mapped[str] = mapped_column(
         String(64), nullable=False, default="Asia/Kolkata"
     )
+    location: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    html_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    recurrence_rule: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="confirmed")
     project_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("projects.id", ondelete="SET NULL"),

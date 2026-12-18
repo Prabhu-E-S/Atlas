@@ -16,6 +16,7 @@ import {
   type HarnessToolPublic,
 } from "../../services/api";
 import { GitHubIntegrationPanel } from "../settings/integrations/GitHubIntegrationPanel";
+import { GoogleIntegrationPanel } from "../settings/integrations/GoogleIntegrationPanel";
 import { useSystemStatus } from "./SystemStatusContext";
 
 export function SettingsSystemView() {
@@ -30,6 +31,9 @@ export function SettingsSystemView() {
 
   const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
   const integrationsReady = Boolean(data?.capabilities.integrations?.available);
+  const googleReady = Boolean(
+    integrationsReady && data?.capabilities.integrations?.phase === "Phase 11",
+  );
 
   const loadHarnessState = useCallback(
     async (signal?: AbortSignal) => {
@@ -344,6 +348,7 @@ export function SettingsSystemView() {
       )}
 
       <GitHubIntegrationPanel integrationsReady={integrationsReady} />
+      <GoogleIntegrationPanel googleReady={googleReady} />
     </div>
   );
 }

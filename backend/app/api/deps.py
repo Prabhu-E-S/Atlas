@@ -9,8 +9,12 @@ from app.documents.retrieval_service import RetrievalService
 from app.harness.approval_service import ApprovalService
 from app.harness.executor import ToolExecutionService
 from app.harness.registry import ToolRegistry
+from app.integrations.calendar.sync import GoogleCalendarSyncService
 from app.integrations.github.sync import GitHubSyncService
+from app.integrations.gmail.sync import GmailSyncService
+from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.services.action_extraction import ActionExtractionService
 from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -74,3 +78,23 @@ def get_agent_workflow_service(request: Request) -> AgentWorkflowService:
 def get_github_sync_service(request: Request) -> GitHubSyncService:
     """Return the application-scoped GitHubSyncService instance."""
     return request.app.state.github_sync_service  # type: ignore[no-any-return]
+
+
+def get_google_oauth_service(request: Request) -> GoogleOAuthService:
+    """Return the application-scoped GoogleOAuthService instance."""
+    return request.app.state.google_oauth_service  # type: ignore[no-any-return]
+
+
+def get_action_extraction_service(request: Request) -> ActionExtractionService:
+    """Return the application-scoped ActionExtractionService instance."""
+    return request.app.state.action_extraction_service  # type: ignore[no-any-return]
+
+
+def get_gmail_sync_service(request: Request) -> GmailSyncService:
+    """Return the application-scoped GmailSyncService instance."""
+    return request.app.state.gmail_sync_service  # type: ignore[no-any-return]
+
+
+def get_google_calendar_sync_service(request: Request) -> GoogleCalendarSyncService:
+    """Return the application-scoped GoogleCalendarSyncService instance."""
+    return request.app.state.google_calendar_sync_service  # type: ignore[no-any-return]

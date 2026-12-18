@@ -15,6 +15,23 @@ from app.workflows.state import (
     WorkflowIntent,
 )
 
+# Domain tools owned exclusively by Phase 09-10 specialized agents.
+_SPECIALIST_TOOL_TO_AGENT: dict[str, str] = {
+    "read_project_status": "project_agent",
+    "list_repositories": "project_agent",
+    "get_repository_activity": "project_agent",
+    "list_open_issues": "project_agent",
+    "get_pull_request_summary": "project_agent",
+    "search_research_documents": "research_agent",
+    "query_planning_schedule": "planning_agent",
+    "list_calendar_events": "planning_agent",
+    "find_schedule_windows": "planning_agent",
+    "read_communication_records": "communication_agent",
+    "search_email_metadata": "communication_agent",
+    "get_email_message_detail": "communication_agent",
+}
+_UTILITY_READ_TOOLS = frozenset({"harness_echo_test", "get_workspace_overview"})
+
 
 def _append_event(
     state: AgentWorkflowState,
@@ -159,8 +176,11 @@ async def classify_request_node(
 
     decision: StructuredRouteDecision | None = None
     if not preset_delegates:
+        direct_tools = [
+            t for t in registered_tools if t.name not in _SPECIALIST_TOOL_TO_AGENT
+        ]
         tool_desc = ", ".join(
-            f"{t.name} ({t.permission_class})" for t in registered_tools
+            f"{t.name} ({t.permission_class})" for t in direct_tools
         ) or "none"
         agent_names = ", ".join(deps.agent_registry.names())
         classifier_prompt = (
@@ -172,8 +192,11 @@ async def classify_request_node(
             f'"delegated_agents" (subset of [{agent_names}] up to '
             f"{deps.settings.workflow_max_delegated_agents} items), "
             '"plan_steps" (up to 4 short strings), '
-            '"tool_name" (one of [' + tool_desc + "] or null for specialist delegation), "
-            '"tool_arguments" (JSON object). Return ONLY raw JSON.'
+            '"tool_name" (ONLY from direct tools [' + tool_desc + "] or null when delegating), "
+            '"tool_arguments" (JSON object). '
+            "For GitHub/project, document, planning, or email questions, ALWAYS set "
+            '"tool_name" to null and select the matching role(s) in "delegated_agents". '
+            "Return ONLY raw JSON."
         )
 
         try:
@@ -192,7 +215,13 @@ async def classify_request_node(
             if start != -1 and end > start:
                 parsed_json = json.loads(raw_text[start : end + 1])
                 candidate = StructuredRouteDecision.model_validate(parsed_json)
-                if candidate.tool_name and candidate.tool_name not in registered_names:
+                if candidate.tool_name and candidate.tool_name in _SPECIALIST_TOOL_TO_AGENT:
+                    mapped_agent = _SPECIALIST_TOOL_TO_AGENT[candidate.tool_name]
+                    if mapped_agent not in candidate.delegated_agents:
+                        candidate.delegated_agents.append(mapped_agent)
+                    candidate.tool_name = None
+                    candidate.tool_arguments = {}
+                elif candidate.tool_name and candidate.tool_name not in registered_names:
                     candidate.tool_name = None
                 decision = candidate
         except Exception:
@@ -205,6 +234,17 @@ async def classify_request_node(
     )
     if decision is None:
         decision = deterministic
+    elif deterministic.delegated_agents and (
+        decision.tool_name is None or decision.tool_name in _UTILITY_READ_TOOLS
+    ):
+        decision.tool_name = None
+        decision.tool_arguments = {}
+        for ag in deterministic.delegated_agents:
+            if ag not in decision.delegated_agents:
+                decision.delegated_agents.append(ag)
+        decision.intent = deterministic.intent
+        if not decision.plan_steps:
+            decision.plan_steps = deterministic.plan_steps
     elif decision.tool_name is None and deterministic.tool_name is not None:
         decision.tool_name = deterministic.tool_name
         decision.tool_arguments = deterministic.tool_arguments
@@ -212,6 +252,15 @@ async def classify_request_node(
         decision.selected_agent = deterministic.selected_agent
         if not decision.plan_steps:
             decision.plan_steps = deterministic.plan_steps
+
+    # Sanitize utility read-only tool args when model invents extra keys.
+    if decision.tool_name == "get_workspace_overview":
+        decision.tool_arguments = {
+            "include_documents": bool(decision.tool_arguments.get("include_documents", True))
+        }
+    elif decision.tool_name == "harness_echo_test":
+        raw_msg = str(decision.tool_arguments.get("message") or user_req[:280]).strip()
+        decision.tool_arguments = {"message": (raw_msg or "echo")[:300]}
 
     # Explicit request override (e.g. evaluation harness or API caller targeting specialists)
     if preset_delegates:

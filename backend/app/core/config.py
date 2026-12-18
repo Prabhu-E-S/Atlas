@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-10"
+    app_phase: str = "phase-11"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
@@ -63,6 +63,17 @@ class Settings(BaseSettings):
     github_timeout_seconds: float = Field(default=15.0, ge=2.0, le=60.0)
     github_sync_initial_days: int = Field(default=30, ge=1, le=365)
     github_sync_max_items_per_repo: int = Field(default=50, ge=5, le=200)
+
+    # Read-only Google OAuth / Gmail / Calendar settings (Phase 11)
+    google_oauth_auth_url: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_oauth_token_url: str = "https://oauth2.googleapis.com/token"
+    google_oauth_revoke_url: str = "https://oauth2.googleapis.com/revoke"
+    google_api_base_url: str = "https://www.googleapis.com"
+    google_timeout_seconds: float = Field(default=15.0, ge=2.0, le=60.0)
+    gmail_sync_initial_days: int = Field(default=14, ge=1, le=90)
+    gmail_sync_max_messages: int = Field(default=30, ge=5, le=100)
+    calendar_sync_past_days: int = Field(default=7, ge=0, le=30)
+    calendar_sync_future_days: int = Field(default=30, ge=1, le=180)
 
 
 @lru_cache

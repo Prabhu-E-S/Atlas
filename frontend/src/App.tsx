@@ -1,7 +1,9 @@
 import { AppShell } from "./app/AppShell";
 import { RouterProvider, useRouter } from "./app/router";
 import { ActivityView } from "./features/activity/ActivityView";
+import { CalendarView } from "./features/calendar/CalendarView";
 import { AskAtlasView } from "./features/chat/AskAtlasView";
+import { InboxView } from "./features/inbox/InboxView";
 import { NotImplementedView } from "./features/placeholders/NotImplementedView";
 import { ProjectsView } from "./features/projects/ProjectsView";
 import { ResearchView } from "./features/research/ResearchView";
@@ -24,6 +26,12 @@ function ActiveRouteView() {
   }
   if (currentRoute.id === "tasks") {
     return <TasksView />;
+  }
+  if (currentRoute.id === "inbox") {
+    return <InboxView />;
+  }
+  if (currentRoute.id === "calendar") {
+    return <CalendarView />;
   }
   if (currentRoute.id === "research") {
     return <ResearchView />;
