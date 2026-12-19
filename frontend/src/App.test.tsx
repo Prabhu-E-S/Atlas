@@ -2196,4 +2196,365 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(screen.getAllByText(/All Day/i).length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it("supports Phase 12 controlled action plans, payload edit re-hash, approval cards, execution artifacts, and cancellation warnings", async () => {
+    const phase12Status = {
+      ...SAMPLE_STATUS,
+      phase: "phase-12",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        context_engine: { available: true, phase: "Phase 05", detail: "Ready" },
+        action_execution: {
+          available: true,
+          phase: "Phase 12",
+          detail: "Controlled action planning and approval-gated local execution ready.",
+        },
+      },
+    };
+
+    const initialHash = "a".repeat(64);
+    const editedHash = "b".repeat(64);
+    type MockActionPlan = {
+      id: string;
+      title: string;
+      user_request: string;
+      summary: string;
+      status: string;
+      source_context_refs: string[];
+      untrusted_input_present: boolean;
+      project_id: string | null;
+      cancellation_reason: string | null;
+      rollback_warning: string | null;
+      steps: Array<Record<string, unknown>>;
+      created_at: string;
+      updated_at: string;
+      completed_at: string | null;
+      cancelled_at: string | null;
+    };
+    let currentPlan: MockActionPlan | null = null;
+    let plan2: MockActionPlan | null = null;
+    let savedArtifacts: Array<Record<string, unknown>> = [];
+
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase12Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/projects")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "proj-12",
+                  name: "Atlas Core",
+                  status: "active",
+                  description: null,
+                  review_status: "clear",
+                  task_count: 0,
+                  open_task_count: 0,
+                  created_at: "2026-12-19T00:00:00Z",
+                  updated_at: "2026-12-19T00:00:00Z",
+                  evidence: [],
+                },
+              ],
+              total: 1,
+              limit: 40,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/tasks")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [],
+              total: 0,
+              limit: 40,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/action-plans/artifacts")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: savedArtifacts,
+              total: savedArtifacts.length,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/action-plans") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as { user_request: string };
+        const isCancelDemo = body.user_request.includes("Second plan");
+        const created = {
+          id: isCancelDemo ? "plan-2" : "plan-1",
+          title: body.user_request,
+          user_request: body.user_request,
+          summary: "1-step controlled plan (awaiting_approval).",
+          status: "awaiting_approval",
+          source_context_refs: [],
+          untrusted_input_present: false,
+          project_id: "proj-12",
+          cancellation_reason: null,
+          rollback_warning: null,
+          steps: [
+            {
+              id: isCancelDemo ? "step-2" : "step-1",
+              plan_id: isCancelDemo ? "plan-2" : "plan-1",
+              step_index: 0,
+              action_type: "prepare_unsent_draft",
+              tool_name: "prepare_unsent_draft",
+              target: "unsent_draft:lead@example.com",
+              arguments: {
+                recipient: "lead@example.com",
+                subject: isCancelDemo ? "Cancel Demo" : "Q2 Update",
+                body: "Draft summary body",
+                channel: "email",
+              },
+              payload_hash: initialHash,
+              risk_class: "local_reversible",
+              prerequisites: [],
+              expected_effects:
+                "Saves an unsent local email draft to 'lead@example.com' for review (never transmits externally).",
+              idempotency_key: isCancelDemo ? "idemp-2" : "idemp-1",
+              account_label: "local-workspace",
+              reversible: true,
+              status: "awaiting_approval",
+              approval_id: isCancelDemo ? "appr-2" : "appr-1",
+              approval_status: "pending",
+              approval_expires_at: "2026-12-20T00:00:00Z",
+              execution_id: null,
+              result_summary: null,
+              result_data: null,
+              error_code: null,
+              evidence_refs: [],
+              started_at: null,
+              completed_at: null,
+              created_at: "2026-12-19T00:00:00Z",
+              updated_at: "2026-12-19T00:00:00Z",
+            },
+          ],
+          created_at: "2026-12-19T00:00:00Z",
+          updated_at: "2026-12-19T00:00:00Z",
+          completed_at: null,
+          cancelled_at: null,
+        };
+        if (isCancelDemo) {
+          plan2 = created;
+        } else {
+          currentPlan = created;
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(created), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/action-plans/plan-1/steps/step-1") && init?.method === "PATCH") {
+        if (currentPlan) {
+          currentPlan = {
+            ...currentPlan,
+            status: "awaiting_approval",
+            steps: [
+              {
+                ...currentPlan.steps[0],
+                arguments: {
+                  recipient: "lead@example.com",
+                  subject: "Edited Q2 Update",
+                  body: "Edited draft summary",
+                  channel: "email",
+                },
+                payload_hash: editedHash,
+                approval_status: "pending",
+                status: "awaiting_approval",
+              },
+            ],
+          };
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(currentPlan), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/action-plans/plan-1/steps/step-1/decide") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as {
+          expected_payload_hash?: string;
+        };
+        expect(body.expected_payload_hash).toBe(editedHash);
+        if (currentPlan) {
+          currentPlan = {
+            ...currentPlan,
+            status: "ready",
+            steps: [
+              {
+                ...currentPlan.steps[0],
+                approval_status: "approved",
+                status: "approved",
+              },
+            ],
+          };
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(currentPlan), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/action-plans/plan-1/execute") && init?.method === "POST") {
+        savedArtifacts = [
+          {
+            id: "art-1",
+            artifact_type: "unsent_draft",
+            title: "Edited Q2 Update",
+            body: "Edited draft summary",
+            recipient: "lead@example.com",
+            channel: "email",
+            status: "unsent_review",
+            project_id: "proj-12",
+            task_id: null,
+            source_record_id: null,
+            created_at: "2026-12-19T00:00:01Z",
+            updated_at: "2026-12-19T00:00:01Z",
+          },
+        ];
+        if (currentPlan) {
+          currentPlan = {
+            ...currentPlan,
+            status: "completed",
+            steps: [
+              {
+                ...currentPlan.steps[0],
+                status: "completed",
+                result_summary: "Executed 'prepare_unsent_draft' cleanly on unsent_draft:lead@example.com.",
+              },
+            ],
+          };
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(currentPlan), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/action-plans/plan-2/cancel") && init?.method === "POST") {
+        if (plan2) {
+          plan2 = {
+            ...plan2,
+            status: "cancelled",
+            cancellation_reason: "Cancelled by user in task execution workspace.",
+            rollback_warning: "No prior steps executed; no side effects require rollback.",
+            steps: [{ ...plan2.steps[0], status: "cancelled" }],
+          };
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(plan2), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/action-plans")) {
+        const list = [currentPlan, plan2].filter(Boolean);
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: list,
+              total: list.length,
+              limit: 15,
+              offset: 0,
+              has_more: false,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Tasks/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText("Controlled task execution and approval cards"),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Plan Request"), {
+      target: { value: "Draft email to lead@example.com about Q2 launch" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Create Controlled Plan/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/unsent_draft:lead@example\.com/i)).toBeInTheDocument();
+      expect(screen.getByText(initialHash)).toBeInTheDocument();
+      expect(screen.getAllByText(/local-workspace/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Edit Payload/i }));
+    fireEvent.change(screen.getByLabelText(/Content \/ Payload JSON/i), {
+      target: {
+        value: JSON.stringify({
+          recipient: "lead@example.com",
+          subject: "Edited Q2 Update",
+          body: "Edited draft summary",
+          channel: "email",
+        }),
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save & Re-Hash/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(editedHash)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Approve Step/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Execute Ready Steps/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Execute Ready Steps/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Unsent Review — Never Sent/i)).toBeInTheDocument();
+      expect(screen.getByText("Edited Q2 Update")).toBeInTheDocument();
+    });
+
+    // Create a second plan and test cancellation notice
+    fireEvent.change(screen.getByLabelText("Plan Request"), {
+      target: { value: "Second plan draft email to lead@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Create Controlled Plan/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Cancel Plan/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Cancel Plan/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/No prior steps executed; no side effects require rollback\./i)).toBeInTheDocument();
+    });
+  });
 });

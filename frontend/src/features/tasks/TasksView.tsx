@@ -12,11 +12,17 @@ import {
   type ProjectRecord,
   type TaskRecord,
 } from "../../services/api";
+import { ActionPlanApprovalPanel } from "../approvals/ActionPlanApprovalPanel";
 import { EvidencePanel } from "../projects/EvidencePanel";
+import { useSystemStatus } from "../system/SystemStatusContext";
 
 type TaskFilter = "all" | "open" | "conflicting" | "done";
 
 export function TasksView() {
+  const { data: systemStatus } = useSystemStatus();
+  const actionExecutionReady = Boolean(
+    systemStatus?.capabilities.action_execution?.available,
+  );
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [filter, setFilter] = useState<TaskFilter>("all");
@@ -349,6 +355,12 @@ export function TasksView() {
           )}
         </div>
       </div>
+
+      <ActionPlanApprovalPanel
+        actionExecutionReady={actionExecutionReady}
+        projects={projects}
+        onPlanExecuted={() => void loadData()}
+      />
     </div>
   );
 }

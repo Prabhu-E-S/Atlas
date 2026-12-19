@@ -201,7 +201,7 @@ def test_interrupt_restart_and_resume_without_repeating_completed_work(tmp_path:
 
         reg.register(
             ToolDefinition(
-                name="save_local_note",
+                name="write_scratch_note",
                 description="Write a local note (requires approval).",
                 input_schema=_WriteNoteInput,
                 permission_class="local_write",
@@ -224,7 +224,7 @@ def test_interrupt_restart_and_resume_without_repeating_completed_work(tmp_path:
             "intent": "action_request",
             "selected_agent": "action_runner",
             "plan_steps": ["Gate local note write", "Compose response"],
-            "tool_name": "save_local_note",
+            "tool_name": "write_scratch_note",
             "tool_arguments": {"title": "Meeting", "content": "Approved note body"},
         },
         compose_reply="Note saved cleanly after approval.",

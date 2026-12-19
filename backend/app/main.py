@@ -25,7 +25,9 @@ from app.integrations.github.sync import GitHubSyncService
 from app.integrations.gmail.sync import GmailSyncService
 from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.services.action_execution import ActionExecutionService
 from app.services.action_extraction import ActionExtractionService
+from app.services.action_planner import ActionPlannerService
 from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -88,6 +90,13 @@ def create_app(
             db_health.status,
             db_health.schema_ready,
         )
+        if db_health.actions_schema_ready:
+            recovered = app.state.action_execution_service.recover_interrupted_plans()
+            if recovered:
+                logger.warning(
+                    "Marked %d interrupted action step(s) as outcome_unknown on startup.",
+                    recovered,
+                )
         try:
             yield
         finally:
@@ -163,6 +172,19 @@ def create_app(
             db_manager=managed_db,
             oauth_service=resolved_google_oauth,
         )
+    )
+    application.state.action_planner_service = ActionPlannerService(
+        settings=cfg,
+        db_manager=managed_db,
+        registry=resolved_registry,
+        approval_service=approval_service,
+    )
+    application.state.action_execution_service = ActionExecutionService(
+        settings=cfg,
+        db_manager=managed_db,
+        registry=resolved_registry,
+        approval_service=approval_service,
+        tool_executor=tool_executor,
     )
 
     workflow_deps = WorkflowDependencies(

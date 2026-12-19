@@ -2013,3 +2013,282 @@ export async function linkGoogleEventToProject(
   );
   return data;
 }
+
+export type ActionRiskClass =
+  | "read_only"
+  | "local_reversible"
+  | "external_write"
+  | "destructive";
+
+export type ActionPlanStatus =
+  | "draft"
+  | "awaiting_approval"
+  | "ready"
+  | "running"
+  | "completed"
+  | "partial"
+  | "failed"
+  | "cancelled"
+  | "outcome_unknown";
+
+export type ActionStepStatus =
+  | "pending"
+  | "awaiting_approval"
+  | "approved"
+  | "rejected"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "outcome_unknown"
+  | "reconciled";
+
+export interface ActionProposalInput {
+  action_type: string;
+  tool_name?: string | null;
+  target: string;
+  arguments: Record<string, unknown>;
+  prerequisites?: string[];
+  expected_effects: string;
+  account_label?: string | null;
+  evidence_refs?: string[];
+}
+
+export interface ActionStepRecord {
+  id: string;
+  plan_id: string;
+  step_index: number;
+  action_type: string;
+  tool_name: string;
+  target: string;
+  arguments: Record<string, unknown>;
+  payload_hash: string;
+  risk_class: ActionRiskClass;
+  prerequisites: string[];
+  expected_effects: string;
+  idempotency_key: string;
+  account_label: string | null;
+  reversible: boolean;
+  status: ActionStepStatus;
+  approval_id: string | null;
+  approval_status: string | null;
+  approval_expires_at: string | null;
+  execution_id: string | null;
+  result_summary: string | null;
+  result_data: Record<string, unknown> | null;
+  error_code: string | null;
+  evidence_refs: string[];
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActionPlanRecord {
+  id: string;
+  title: string;
+  user_request: string;
+  summary: string;
+  status: ActionPlanStatus;
+  source_context_refs: string[];
+  untrusted_input_present: boolean;
+  project_id: string | null;
+  cancellation_reason: string | null;
+  rollback_warning: string | null;
+  steps: ActionStepRecord[];
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  cancelled_at: string | null;
+}
+
+export interface ActionPlanListResponse {
+  items: ActionPlanRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface CreateActionPlanPayload {
+  user_request: string;
+  title?: string | null;
+  project_id?: string | null;
+  source_context_refs?: string[];
+  untrusted_input_present?: boolean;
+  proposals?: ActionProposalInput[];
+}
+
+export interface UpdateActionStepPayload {
+  arguments: Record<string, unknown>;
+  target?: string | null;
+  expected_effects?: string | null;
+}
+
+export interface StepApprovalDecisionPayload {
+  decision: "approve" | "reject";
+  expected_payload_hash?: string | null;
+  note?: string | null;
+}
+
+export interface ExecuteActionPlanPayload {
+  step_id?: string | null;
+  allow_configured_local_writes?: boolean;
+}
+
+export interface ReconcileActionStepPayload {
+  resolved_status: "completed" | "failed";
+  note?: string | null;
+  provider_ref?: string | null;
+}
+
+export interface CancelActionPlanPayload {
+  reason?: string | null;
+}
+
+export interface LocalActionArtifactRecord {
+  id: string;
+  artifact_type: "local_note" | "unsent_draft";
+  title: string;
+  body: string;
+  recipient: string | null;
+  channel: string | null;
+  status: "saved" | "unsent_review" | "discarded";
+  project_id: string | null;
+  task_id: string | null;
+  source_record_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LocalActionArtifactListResponse {
+  items: LocalActionArtifactRecord[];
+  total: number;
+}
+
+export async function fetchActionPlans(
+  params: { status?: string; limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<ActionPlanListResponse> {
+  const qs = new URLSearchParams();
+  if (params.status) qs.set("status", params.status);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const { data } = await requestJson<ActionPlanListResponse>(
+    `/api/v1/action-plans${suffix}`,
+    options,
+  );
+  return data;
+}
+
+export async function createActionPlan(
+  payload: CreateActionPlanPayload,
+  options: RequestOptions = {},
+): Promise<ActionPlanRecord> {
+  const { data } = await requestJson<ActionPlanRecord>("/api/v1/action-plans", {
+    ...options,
+    method: "POST",
+    body: payload,
+  });
+  return data;
+}
+
+export async function fetchLocalArtifacts(
+  params: { artifact_type?: "local_note" | "unsent_draft"; limit?: number; offset?: number } = {},
+  options: RequestOptions = {},
+): Promise<LocalActionArtifactListResponse> {
+  const qs = new URLSearchParams();
+  if (params.artifact_type) qs.set("artifact_type", params.artifact_type);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const { data } = await requestJson<LocalActionArtifactListResponse>(
+    `/api/v1/action-plans/artifacts${suffix}`,
+    options,
+  );
+  return data;
+}
+
+export async function editActionStep(
+  planId: string,
+  stepId: string,
+  payload: UpdateActionStepPayload,
+  options: RequestOptions = {},
+): Promise<ActionPlanRecord> {
+  const { data } = await requestJson<ActionPlanRecord>(
+    `/api/v1/action-plans/${encodeURIComponent(planId)}/steps/${encodeURIComponent(stepId)}`,
+    {
+      ...options,
+      method: "PATCH",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function decideActionStep(
+  planId: string,
+  stepId: string,
+  payload: StepApprovalDecisionPayload,
+  options: RequestOptions = {},
+): Promise<ActionPlanRecord> {
+  const { data } = await requestJson<ActionPlanRecord>(
+    `/api/v1/action-plans/${encodeURIComponent(planId)}/steps/${encodeURIComponent(stepId)}/decide`,
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function executeActionPlan(
+  planId: string,
+  payload: ExecuteActionPlanPayload = {},
+  options: RequestOptions = {},
+): Promise<ActionPlanRecord> {
+  const { data } = await requestJson<ActionPlanRecord>(
+    `/api/v1/action-plans/${encodeURIComponent(planId)}/execute`,
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function reconcileActionStep(
+  planId: string,
+  stepId: string,
+  payload: ReconcileActionStepPayload,
+  options: RequestOptions = {},
+): Promise<ActionPlanRecord> {
+  const { data } = await requestJson<ActionPlanRecord>(
+    `/api/v1/action-plans/${encodeURIComponent(planId)}/steps/${encodeURIComponent(stepId)}/reconcile`,
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}
+
+export async function cancelActionPlan(
+  planId: string,
+  payload: CancelActionPlanPayload = {},
+  options: RequestOptions = {},
+): Promise<ActionPlanRecord> {
+  const { data } = await requestJson<ActionPlanRecord>(
+    `/api/v1/action-plans/${encodeURIComponent(planId)}/cancel`,
+    {
+      ...options,
+      method: "POST",
+      body: payload,
+    },
+  );
+  return data;
+}

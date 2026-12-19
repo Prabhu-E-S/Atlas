@@ -160,6 +160,7 @@ class DatabaseManager:
                 agents_schema_ready=False,
                 github_schema_ready=False,
                 google_schema_ready=False,
+                actions_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -200,6 +201,11 @@ class DatabaseManager:
             and {"proposed_tasks"} <= tables
             and {"html_url", "recurrence_rule", "status"} <= calendar_cols
         )
+        has_actions_schema = {
+            "action_plans",
+            "action_steps",
+            "local_action_artifacts",
+        } <= tables
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -212,6 +218,7 @@ class DatabaseManager:
                 agents_schema_ready=False,
                 github_schema_ready=False,
                 google_schema_ready=False,
+                actions_schema_ready=False,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
@@ -226,8 +233,22 @@ class DatabaseManager:
             and has_agents_schema
             and has_github_schema
             and has_google_schema
+            and has_actions_schema
         ):
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif (
+            has_context_schema
+            and has_documents_schema
+            and has_harness_schema
+            and has_workflows_schema
+            and has_agents_schema
+            and has_github_schema
+            and has_google_schema
+        ):
+            detail = (
+                "PostgreSQL connected (integrations ready; "
+                "run alembic upgrade head for Phase 12 action execution)."
+            )
         elif (
             has_context_schema
             and has_documents_schema
@@ -284,6 +305,7 @@ class DatabaseManager:
             agents_schema_ready=has_agents_schema,
             github_schema_ready=has_github_schema,
             google_schema_ready=has_google_schema,
+            actions_schema_ready=has_actions_schema,
             detail=detail,
         )
 

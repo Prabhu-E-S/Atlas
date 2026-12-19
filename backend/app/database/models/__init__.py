@@ -1,5 +1,10 @@
 """ORM models package."""
 
+from app.database.models.actions import (
+    ActionPlanRow,
+    ActionStepRow,
+    LocalActionArtifactRow,
+)
 from app.database.models.conversations import Conversation, Message
 from app.database.models.documents import (
     ChunkEmbedding,
@@ -32,6 +37,8 @@ from app.database.models.runtime import (
 )
 
 __all__ = [
+    "ActionPlanRow",
+    "ActionStepRow",
     "AgentRun",
     "ApprovalRequest",
     "AuditEvent",
@@ -47,6 +54,7 @@ __all__ = [
     "GitHubRepositoryConfig",
     "IntegrationConnection",
     "IntegrationSyncRun",
+    "LocalActionArtifactRow",
     "Message",
     "Person",
     "Project",

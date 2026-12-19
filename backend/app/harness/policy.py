@@ -77,6 +77,12 @@ def evaluate_tool_policy(
         )
 
     if perm == "destructive":
+        if not settings.harness_destructive_writes_enabled:
+            return PolicyEvaluation(
+                decision="deny",
+                code="destructive_actions_disabled",
+                reason="Destructive operations are disabled by default ATLAS v1 policy.",
+            )
         if context.approval_id is None:
             return PolicyEvaluation(
                 decision="require_approval",
@@ -121,7 +127,11 @@ def evaluate_tool_policy(
             verified_approval_id=context.approval_id,
         )
 
-    if settings.harness_local_writes_auto_allowed and context.local_write_policy_enabled:
+    if (
+        settings.harness_local_writes_auto_allowed
+        and context.local_write_policy_enabled
+        and not context.origin_untrusted
+    ):
         return PolicyEvaluation(
             decision="allow",
             code="policy_local_write_explicit",

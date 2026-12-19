@@ -152,6 +152,10 @@ def test_registry_freezes_and_rejects_unknown_tools_or_invalid_args(tmp_path: Pa
             "get_pull_request_summary",
             "list_calendar_events",
             "find_schedule_windows",
+            "create_local_task",
+            "update_local_task_status",
+            "save_local_note",
+            "prepare_unsent_draft",
         }
         assert tools_res["external_mutations_enabled"] is False
 
@@ -454,7 +458,7 @@ def test_default_workspace_overview_tool_runs_against_db(tmp_path: Path) -> None
     try:
         db_mgr = app.state.db_manager
         reg = build_default_tool_registry(db_mgr)
-        assert reg.count() == 14
+        assert reg.count() == 18
 
         client.post("/api/v1/projects", json={"name": "Harness Project"})
         res = client.post(

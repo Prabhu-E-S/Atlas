@@ -15,6 +15,7 @@ import {
   type AuditEventRecord,
   type HarnessToolPublic,
 } from "../../services/api";
+import { ActionPlanApprovalPanel } from "../approvals/ActionPlanApprovalPanel";
 import { GitHubIntegrationPanel } from "../settings/integrations/GitHubIntegrationPanel";
 import { GoogleIntegrationPanel } from "../settings/integrations/GoogleIntegrationPanel";
 import { useSystemStatus } from "./SystemStatusContext";
@@ -33,6 +34,9 @@ export function SettingsSystemView() {
   const integrationsReady = Boolean(data?.capabilities.integrations?.available);
   const googleReady = Boolean(
     integrationsReady && data?.capabilities.integrations?.phase === "Phase 11",
+  );
+  const actionExecutionReady = Boolean(
+    data?.capabilities.action_execution?.available,
   );
 
   const loadHarnessState = useCallback(
@@ -349,6 +353,7 @@ export function SettingsSystemView() {
 
       <GitHubIntegrationPanel integrationsReady={integrationsReady} />
       <GoogleIntegrationPanel googleReady={googleReady} />
+      <ActionPlanApprovalPanel actionExecutionReady={actionExecutionReady} />
     </div>
   );
 }

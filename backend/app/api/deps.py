@@ -14,7 +14,9 @@ from app.integrations.github.sync import GitHubSyncService
 from app.integrations.gmail.sync import GmailSyncService
 from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.services.action_execution import ActionExecutionService
 from app.services.action_extraction import ActionExtractionService
+from app.services.action_planner import ActionPlannerService
 from app.services.agent_workflow_service import AgentWorkflowService
 from app.services.conversation_service import ConversationService
 from app.services.model_service import ModelService
@@ -98,3 +100,13 @@ def get_gmail_sync_service(request: Request) -> GmailSyncService:
 def get_google_calendar_sync_service(request: Request) -> GoogleCalendarSyncService:
     """Return the application-scoped GoogleCalendarSyncService instance."""
     return request.app.state.google_calendar_sync_service  # type: ignore[no-any-return]
+
+
+def get_action_planner_service(request: Request) -> ActionPlannerService:
+    """Return the application-scoped ActionPlannerService instance."""
+    return request.app.state.action_planner_service  # type: ignore[no-any-return]
+
+
+def get_action_execution_service(request: Request) -> ActionExecutionService:
+    """Return the application-scoped ActionExecutionService instance."""
+    return request.app.state.action_execution_service  # type: ignore[no-any-return]
