@@ -193,6 +193,14 @@ async def get_system_status(
                 else db_health.detail
             ),
         ),
+        "security_baseline": CapabilityState(
+            available=True,
+            phase="Phase 14",
+            detail=(
+                "Loopback-only binding, local origin/CSRF guard, symlink-safe imports, "
+                "and secret-redacted logging active."
+            ),
+        ),
     }
 
     return SystemStatusResponse(

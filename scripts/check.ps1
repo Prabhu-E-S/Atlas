@@ -8,7 +8,9 @@ $FrontendDir = Join-Path $RepoRoot "frontend"
 $VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
 $VenvRuff = Join-Path $BackendDir ".venv\Scripts\ruff.exe"
 # Keep Windows document-test paths below MAX_PATH, with a fresh isolated directory.
-$TestTempDir = Join-Path $RepoRoot ("data\test-runs\" + [guid]::NewGuid().ToString("N"))
+$TestRunsRoot = Join-Path $RepoRoot "data\test-runs"
+New-Item -ItemType Directory -Force -Path $TestRunsRoot | Out-Null
+$TestTempDir = Join-Path $TestRunsRoot ([guid]::NewGuid().ToString("N"))
 
 if (-not (Test-Path $VenvPython)) {
     Write-Error "Backend virtual environment not found at $VenvPython."

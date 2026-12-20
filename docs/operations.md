@@ -31,8 +31,8 @@
    # Backup to gitignored data/backups/
    .\scripts\backup.ps1
 
-   # Restore into a clean local database
-   & "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" --clean --if-exists --no-owner --dbname="postgresql://atlas:<PASSWORD>@127.0.0.1:5432/atlas" "D:\Projects\Atlas\data\backups\atlas_backup_<TIMESTAMP>.dump"
+   # Restore into a clean local loopback database
+   .\scripts\restore.ps1 -BackupFile "D:\Projects\Atlas\data\backups\atlas_backup_<TIMESTAMP>.dump" -DatabaseUrl "postgresql://atlas:<PASSWORD>@127.0.0.1:5432/atlas"
    ```
 
 ## Operating Commands (PowerShell)
@@ -92,3 +92,21 @@ updated application. Migration 0010_scheduling adds the three tables. Existing P
 data is retained. This version must run with the completed 0010 schema (not an earlier
 unapplied draft). The scheduled-results display is capped at the 50 most recent runs;
 older history remains in the database. Desktop toast notifications are deferred.
+
+## Phase 14 — Security, Credential Rotation & Degraded-Mode Recovery
+
+### Credential Protection & Rotation
+- **OS Credential Store (`keyring`):** GitHub fine-grained PATs and Google OAuth client secrets/tokens are stored in Windows Credential Manager (never in PostgreSQL, `.env`, or browser storage). If running in a headless fallback, encrypted/restricted files under gitignored `data/.secrets/` are used.
+- **Rotating GitHub PAT:** Revoke the token in GitHub Settings -> Developer settings -> Fine-grained tokens, generate a new read-only token, then use **Settings -> GitHub Integration -> Disconnect** and reconnect with the new token.
+- **Rotating / Revoking Google OAuth:** Revoke access in Google Account Security or click **Settings -> Google Integration -> Disconnect** (calls Google token revocation best-effort and removes local tokens). Re-authorize via PKCE loopback flow (`gmail.readonly`, `calendar.readonly`, `userinfo.email`).
+
+### Degraded-Mode Recovery Procedures
+| Failure Mode | Observed Behavior | Recovery Step |
+|---|---|---|
+| **Ollama offline** | `/health/ready` and `/api/v1/system/status` return `degraded` (`ollama=unavailable`); chat/RAG return clean `503` without crashing | Start Ollama (`ollama serve` on `127.0.0.1:11434`) and verify `ollama ps` |
+| **PostgreSQL offline** | `/health/ready` returns `degraded` (`database=unavailable`); DB-backed endpoints return `503` without exposing `DATABASE_URL` | Start service `postgresql-x64-18` and run `alembic upgrade head` |
+| **Google token revoked (`invalid_grant`)** | Sync marks connection disconnected/stale and clears invalid access token cleanly | Reconnect in **Settings -> Google Integration** |
+| **GitHub rate limited (`403`/`429`)** | Sync fails cleanly with `github_rate_limited`; scheduler applies 1-hour cooldown | Wait for reset window or reduce repository selection |
+| **Invalid/symlink local import** | Returns `403 unauthorized_import_path` or `413` size limit error | Move regular non-symlink file inside configured `data/imports/` |
+| **Model timeout** | Returns `504` / timeout error; workflow/action step transitions safely (`outcome_unknown` if external write) | Inspect step in Tasks/Activity and reconcile before retrying |
+| **Scheduler handler failure** | Job run records error details in `job_runs` with bounded retries (max 3 attempts) | Inspect in **Activity** / **Settings -> Schedules**, resolve root cause, and retry |
