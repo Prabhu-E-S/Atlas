@@ -66,3 +66,37 @@
 - **Decision:** Introduce durable `ActionPlanRow`, `ActionStepRow`, and `LocalActionArtifactRow` models (`0009_action_plans`), schema-validated planning (`ActionPlannerService`), and sequential harness-mediated execution (`ActionExecutionService`) registering 4 local-only reversible tools (`create_local_task`, `update_local_task_status`, `save_local_note`, `prepare_unsent_draft`, bringing the startup-frozen `ToolRegistry` to 18 tools) while keeping external mutations (`HARNESS_EXTERNAL_WRITES_ENABLED=false`) and v1 destructive actions (`HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`) disabled by default; require explicit approval whenever `untrusted_input_present=True` even when local auto-writes are configured; bind every approval to canonical `payload_hash` and invalidate prior approvals automatically whenever step arguments change via `PATCH /api/v1/action-plans/{plan_id}/steps/{step_id}`; transition timed-out or crash-interrupted write steps to `outcome_unknown` blocking blind retries until resolved via `/reconcile`; and surface per-step target/account/effect/expiration/hash Approval Cards in UI.
 - **Rationale:** Separating planning (`ActionPlannerService`) from execution (`ToolExecutionService`) guarantees no LLM output can invent tools, alter permissions from untrusted text, or reuse stale approvals after payload edits, while `outcome_unknown` reconciliation and non-rollback cancellation notices prevent double-writes and hidden partial side effects.
 
+
+## ADR-016: Database-owned schedules and allow-listed local dispatch
+
+## Phase 13 - Proactive intelligence and scheduling
+
+APScheduler 3.11.3 drives a 10-second local poll. PostgreSQL is the source of truth
+for scheduled_jobs, job_runs (including briefing/deadline results), and scheduler_leases.
+A global atomic lease serializes work across workers; a unique occurrence key deduplicates
+runs. The lease expires after 600 seconds; each handler has a 240-second timeout.
+Interrupted runs become visible errors rather than silently repeating.
+
+Settings exposes seven explicit job types: GitHub/Gmail/Calendar read-only sync,
+daily briefing, weekly review, deadline scan, and integration health check.
+No schedules are created automatically. Configure cron and timezone (Asia/Kolkata by
+default), pause/resume, run now, edit, and inspect/retry safe failures. Numeric cron
+weekdays follow APScheduler: Monday=0; named weekdays avoid ambiguity.
+Overview and Activity show persistent run history, evidence references and notifications.
+Briefings use bounded actual tasks/events/source records. Weekly reviews use a seven-day
+source window; daily uses one day. Deadline scans exclude completed/cancelled tasks,
+exclude cancelled/past events, and report timed-event overlaps.
+
+Missed occurrences coalesce into one catch-up run on startup. Pausing does not cancel
+an already executing sync; pending runs are skipped. Resume calculates a future occurrence.
+Transient safe failures retry at most three attempts, with 60/120-second backoff;
+rate limits use a conservative one-hour cooldown. No external writes, arbitrary code,
+serialized callable jobs, desktop push provider, or background cloud monitoring.
+SCHEDULER_ENABLED=false stops automatic dispatch. Queued work waits until re-enabled.
+Results contain private summaries in the local database, never application logs.
+
+Run `backend/.venv/Scripts/alembic.exe upgrade head` from backend before starting the
+updated application. Migration 0010_scheduling adds the three tables. Existing Phase 12
+data is retained. This version must run with the completed 0010 schema (not an earlier
+unapplied draft). The scheduled-results display is capped at the 50 most recent runs;
+older history remains in the database. Desktop toast notifications are deferred.

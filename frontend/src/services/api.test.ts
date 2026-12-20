@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClientError, fetchSystemStatus, streamChatMessage } from "./api";
+import { ApiClientError, fetchSystemStatus, saveSchedule, streamChatMessage } from "./api";
 
 describe("API client", () => {
   afterEach(() => {
@@ -189,3 +189,12 @@ describe("API client", () => {
   });
 });
 
+
+it("encodes a schedule as an object once", async () => {
+ const payload = {job_type: "daily_briefing", schedule_expression: "0 9 * * *"};
+ const mock = vi.fn().mockResolvedValue(new Response(JSON.stringify({id: "one", ...payload})));
+ vi.stubGlobal("fetch", mock);
+ await saveSchedule(payload);
+ expect(JSON.parse(mock.mock.calls[0][1].body)).toEqual(payload);
+ vi.unstubAllGlobals();
+});

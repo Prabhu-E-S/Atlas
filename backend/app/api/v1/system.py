@@ -177,6 +177,10 @@ async def get_system_status(
                 else db_health.detail
             ),
         ),
+        "scheduling": CapabilityState(
+            available=db_health.scheduling_schema_ready, phase="Phase 13",
+            detail="Durable local scheduling; jobs run only while ATLAS is awake.",
+        ),
         "action_execution": CapabilityState(
             available=(db_health.status == "reachable" and db_health.actions_schema_ready),
             phase="Phase 12",

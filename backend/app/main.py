@@ -25,6 +25,8 @@ from app.integrations.github.sync import GitHubSyncService
 from app.integrations.gmail.sync import GmailSyncService
 from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.repositories.scheduling import SchedulingRepository
+from app.scheduler.engine import SchedulerEngine
 from app.services.action_execution import ActionExecutionService
 from app.services.action_extraction import ActionExtractionService
 from app.services.action_planner import ActionPlannerService
@@ -97,9 +99,11 @@ def create_app(
                     "Marked %d interrupted action step(s) as outcome_unknown on startup.",
                     recovered,
                 )
+        app.state.scheduler.start()
         try:
             yield
         finally:
+            await app.state.scheduler.stop()
             app.state.agent_workflow_service.dispose()
             app.state.db_manager.dispose()
 
@@ -202,6 +206,11 @@ def create_app(
         deps=workflow_deps,
         approval_service=approval_service,
         checkpointer_manager=checkpointer_manager,
+    )
+
+    application.state.scheduling_repository = SchedulingRepository(managed_db)
+    application.state.scheduler = SchedulerEngine(
+        application.state, cfg.scheduler_enabled and cfg.app_env != "test"
     )
 
     @application.middleware("http")

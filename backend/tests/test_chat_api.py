@@ -26,6 +26,7 @@ from app.services.model_service import ModelService, OllamaModelProvider
 def _settings(**overrides: object) -> Settings:
     base = {
         "app_env": "test",
+        "database_url": None,
         "ollama_base_url": "http://127.0.0.1:11434",
         "ollama_model": "qwen3:4b-instruct",
         "ollama_timeout_seconds": 30.0,

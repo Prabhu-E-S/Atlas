@@ -110,7 +110,7 @@ def test_action_plans_migration_roundtrip_and_system_status(tmp_path: Path) -> N
         res = client.get("/api/v1/system/status")
         assert res.status_code == 200
         body = res.json()
-        assert body["phase"] == "phase-12"
+        assert body["phase"] == "phase-13"
         assert body["services"]["database"]["status"] == "reachable"
         assert body["capabilities"]["action_execution"]["available"] is True
     finally:

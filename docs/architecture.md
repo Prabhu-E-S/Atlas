@@ -2,7 +2,7 @@
 
 > This document reflects what currently exists in the repository, alongside the planned boundary principles.
 
-## Current State (Phase 12)
+## Current State (Phase 13)
 - **Frontend (`frontend/`):** Responsive dark-mode application shell using flat, solid surfaces (`#1D1E22` Charcoal Gray outer panels, `#0B0C0E` black frame gaps, `#131416` Obsidian Black cards, `#1B1C20` inset surfaces, `#27292E` Slate Surface, `#FFFFFF` high-contrast runtime card, `#10B981` & `#6EE7B7` Emerald/Mint accents, `#F57C31` Tangerine Orange, zero CSS gradients) on `http://127.0.0.1:5173`.
   - **Routing (`src/app/`):** History-based router and keyboard-accessible sidebar navigation across `Overview`, `Ask ATLAS`, `Projects`, `Tasks`, `Inbox`, `Calendar`, `Research`, `Activity`, and `Settings`, plus `Ctrl+K` view-jump command bar (all 9 primary views implemented).
   - **Single Typed API Client (`src/services/api.ts`):** Calls `VITE_API_BASE_URL` with request timeouts, `AbortController` cancellation, SSE frame buffering (`streamChatMessage` + RAG citations, `streamWorkflowRun`), conversation pagination/deletion (`fetchConversations`, `fetchConversationDetail`, `deleteConversation`), Phase 05 project/task/decision/context helpers, Phase 06 document/search/ask helpers (`fetchDocumentCapabilities`, `fetchDocuments`, `uploadDocument`, `importLocalPath`, `fetchDocumentDetail`, `reindexDocument`, `deleteDocument`, `searchDocuments`, `askDocuments`), Phase 07 harness helpers (`fetchApprovals`, `decideApproval`, `fetchHarnessTools`, `fetchAuditEvents`), Phase 08 workflow helpers (`fetchWorkflowRuns`, `startWorkflowRun`, `resumeWorkflowRun`, `streamWorkflowRun`), Phase 10 read-only GitHub helpers (`fetchGitHubStatus`, `connectGitHubToken`, `disconnectGitHub`, `fetchGitHubRepositories`, `saveGitHubRepositorySelection`, `syncGitHubRepositories`, `fetchGitHubSyncRuns`, `fetchProjectGitHubActivity`), Phase 11 read-only Google OAuth PKCE / Gmail / Calendar / ProposedTask helpers (`fetchGoogleStatus`, `saveGoogleClientConfig`, `startGoogleOAuth`, `finishGoogleOAuthCallback`, `disconnectGoogle`, `syncGoogleSources`, `fetchGoogleMessages`, `linkGoogleEmailToProject`, `fetchProposedTasks`, `confirmProposedTask`, `dismissProposedTask`, `fetchGoogleCalendarEvents`, `linkGoogleEventToProject`), Phase 12 controlled action plan helpers (`fetchActionPlans`, `createActionPlan`, `fetchLocalArtifacts`, `editActionStep`, `decideActionStep`, `executeActionPlan`, `reconcileActionStep`, `cancelActionPlan`), and normalized `ApiClientError` handling.
@@ -31,7 +31,7 @@
     - `ModelService` (`app/services/model_service.py`) + loopback-only `OllamaClient` (`app/integrations/ollama/client.py`).
     - `AgentWorkflowService` (`app/services/agent_workflow_service.py`) + LangGraph `StateGraph` (`app/workflows/graph.py`, `state.py`, `supervisor.py`, `nodes/intake.py`, `nodes/execution.py`, `nodes/compose.py`) + `AsyncBridgePostgresSaver` (`app/workflows/checkpointer.py`) + specialized role registry (`app/agents/`: `project_agent`, `research_agent`, `planning_agent`, `communication_agent`), routing all tool calls exclusively through `ToolExecutionService` (`app/harness/`).
     - Read-only GitHub adapter (`app/integrations/credentials.py`, `app/integrations/github/{client.py,normalizers.py,sync.py}`) + read-only Google OAuth PKCE / Gmail / Calendar adapters (`app/integrations/google/oauth.py`, `app/integrations/gmail/{client.py,normalizers.py,sync.py}`, `app/integrations/calendar/{client.py,normalizers.py,sync.py}`), `ActionExtractionService` (`app/services/action_extraction.py`), `ActionPlannerService` (`app/services/action_planner.py`), `ActionExecutionService` (`app/services/action_execution.py`), and 18 total allow-listed harness tools (14 read-only tools plus 4 local-only reversible Phase 12 tools in `app/harness/tools/local_task_tools.py`).
-    - `DatabaseManager` (`app/database/engine.py`), SQLAlchemy 2.x models (`conversations.py`, `knowledge.py`, `evidence.py`, `documents.py`, `runtime.py`, `integrations.py`, `actions.py`), Alembic migrations (`backend/alembic/`, head `0009_action_plans`), repositories (`conversations.py`, `knowledge.py`, `documents.py`), services (`conversation_service.py`, `context_service.py`, `document_service.py`, `action_extraction.py`, `action_planner.py`, `action_execution.py`), RAG modules (`app/documents/`), and ATLAS agent harness (`app/harness/`).
+    - `DatabaseManager` (`app/database/engine.py`), SQLAlchemy 2.x models (`conversations.py`, `knowledge.py`, `evidence.py`, `documents.py`, `runtime.py`, `integrations.py`, `actions.py`), Alembic migrations (`backend/alembic/`, head `0010_scheduling`), repositories (`conversations.py`, `knowledge.py`, `documents.py`), services (`conversation_service.py`, `context_service.py`, `document_service.py`, `action_extraction.py`, `action_planner.py`, `action_execution.py`), RAG modules (`app/documents/`), and ATLAS agent harness (`app/harness/`).
   - Standardized error envelope (`app/core/errors.py`): `{ code, message, request_id, field_errors? }` with `X-Request-ID` correlation and zero stack-trace leakage.
 - **CORS:** Restricted to `FRONTEND_ORIGIN` (`http://127.0.0.1:5173` by default) without wildcard credentials.
 
@@ -41,3 +41,35 @@
 - Ollama API: `http://127.0.0.1:11434` (`qwen3:4b-instruct`, `nomic-embed-text`)
 - PostgreSQL: `127.0.0.1:5432` (exact-scan vector fallback in `chunk_embeddings`)
 - Local Data Directory: `D:\Projects\Atlas\data` (gitignored; backups in `data/backups/`, uploaded files in `data/documents/`, allowlisted imports in `data/imports/`)
+
+## Phase 13 - Proactive intelligence and scheduling
+
+APScheduler 3.11.3 drives a 10-second local poll. PostgreSQL is the source of truth
+for scheduled_jobs, job_runs (including briefing/deadline results), and scheduler_leases.
+A global atomic lease serializes work across workers; a unique occurrence key deduplicates
+runs. The lease expires after 600 seconds; each handler has a 240-second timeout.
+Interrupted runs become visible errors rather than silently repeating.
+
+Settings exposes seven explicit job types: GitHub/Gmail/Calendar read-only sync,
+daily briefing, weekly review, deadline scan, and integration health check.
+No schedules are created automatically. Configure cron and timezone (Asia/Kolkata by
+default), pause/resume, run now, edit, and inspect/retry safe failures. Numeric cron
+weekdays follow APScheduler: Monday=0; named weekdays avoid ambiguity.
+Overview and Activity show persistent run history, evidence references and notifications.
+Briefings use bounded actual tasks/events/source records. Weekly reviews use a seven-day
+source window; daily uses one day. Deadline scans exclude completed/cancelled tasks,
+exclude cancelled/past events, and report timed-event overlaps.
+
+Missed occurrences coalesce into one catch-up run on startup. Pausing does not cancel
+an already executing sync; pending runs are skipped. Resume calculates a future occurrence.
+Transient safe failures retry at most three attempts, with 60/120-second backoff;
+rate limits use a conservative one-hour cooldown. No external writes, arbitrary code,
+serialized callable jobs, desktop push provider, or background cloud monitoring.
+SCHEDULER_ENABLED=false stops automatic dispatch. Queued work waits until re-enabled.
+Results contain private summaries in the local database, never application logs.
+
+Run `backend/.venv/Scripts/alembic.exe upgrade head` from backend before starting the
+updated application. Migration 0010_scheduling adds the three tables. Existing Phase 12
+data is retained. This version must run with the completed 0010 schema (not an earlier
+unapplied draft). The scheduled-results display is capped at the 50 most recent runs;
+older history remains in the database. Desktop toast notifications are deferred.

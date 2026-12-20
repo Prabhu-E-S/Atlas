@@ -1,3 +1,4 @@
+import { SchedulingPanel } from "../scheduling/SchedulingPanel";
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
 import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 import { Clock } from "@phosphor-icons/react/dist/icons/Clock";
@@ -101,6 +102,7 @@ export function SettingsSystemView() {
 
   return (
     <div className="atlas-content">
+      <SchedulingPanel controls />
       <header className="atlas-hero-row">
         <div>
           <h1 className="atlas-page-title">Settings</h1>

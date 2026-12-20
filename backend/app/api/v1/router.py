@@ -13,6 +13,7 @@ from app.api.v1 import (
     github,
     google,
     projects,
+    schedules,
     system,
     tasks,
 )
@@ -31,3 +32,5 @@ api_v1_router.include_router(github.router)
 api_v1_router.include_router(google.router)
 api_v1_router.include_router(action_plans.router)
 
+
+api_v1_router.include_router(schedules.router)

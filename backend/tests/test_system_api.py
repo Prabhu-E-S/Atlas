@@ -84,7 +84,7 @@ def test_system_status_contract_and_no_secret_leakage() -> None:
     assert data["request_id"] == "req_test_12345"
     assert data["app_name"] == "ATLAS"
     assert data["version"] == "0.1.0"
-    assert data["phase"] == "phase-12"
+    assert data["phase"] == "phase-13"
     assert data["services"]["backend_api"]["status"] == "reachable"
     assert data["services"]["ollama"]["status"] == "reachable"
     assert data["services"]["database"]["status"] == "reachable"
