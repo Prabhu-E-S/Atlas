@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    action_plans,
     agent_runs,
     approvals,
     chat,
@@ -28,4 +29,5 @@ api_v1_router.include_router(approvals.router)
 api_v1_router.include_router(agent_runs.router)
 api_v1_router.include_router(github.router)
 api_v1_router.include_router(google.router)
+api_v1_router.include_router(action_plans.router)
 

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "ATLAS"
     app_version: str = "0.1.0"
-    app_phase: str = "phase-11"
+    app_phase: str = "phase-12"
     app_env: Literal["development", "test", "local"] = "development"
 
     api_host: str = "127.0.0.1"
@@ -43,9 +43,10 @@ class Settings(BaseSettings):
     document_max_file_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
     document_import_roots: str = ""
 
-    # Agent harness safety & policy settings (Phase 07)
+    # Agent harness safety & policy settings (Phase 07 & Phase 12)
     harness_external_writes_enabled: bool = False
     harness_local_writes_auto_allowed: bool = False
+    harness_destructive_writes_enabled: bool = False
     harness_max_calls_per_run: int = Field(default=8, ge=1, le=50)
     harness_max_run_runtime_seconds: float = Field(default=30.0, ge=1.0, le=300.0)
 

@@ -21,6 +21,7 @@ class DatabaseHealthStatus(BaseModel):
     agents_schema_ready: bool = False
     github_schema_ready: bool = False
     google_schema_ready: bool = False
+    actions_schema_ready: bool = False
     detail: str
 
 

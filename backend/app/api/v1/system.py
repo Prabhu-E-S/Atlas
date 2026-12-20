@@ -177,6 +177,18 @@ async def get_system_status(
                 else db_health.detail
             ),
         ),
+        "action_execution": CapabilityState(
+            available=(db_health.status == "reachable" and db_health.actions_schema_ready),
+            phase="Phase 12",
+            detail=(
+                (
+                    "Controlled action plans, payload-hash approvals, local artifacts, "
+                    "and external-write locks ready."
+                )
+                if (db_health.status == "reachable" and db_health.actions_schema_ready)
+                else db_health.detail
+            ),
+        ),
     }
 
     return SystemStatusResponse(
