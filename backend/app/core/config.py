@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "ATLAS"
-    app_version: str = "0.1.0"
-    app_phase: str = "phase-14"
+    app_version: str = "1.0.0"
+    app_phase: str = "phase-15"
     scheduler_enabled: bool = True
     app_env: Literal["development", "test", "local"] = "development"
 

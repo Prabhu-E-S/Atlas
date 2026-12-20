@@ -22,7 +22,7 @@ def test_health_live_returns_ok_without_leaking_internals() -> None:
     assert payload == {
         "status": "ok",
         "service": "atlas-backend",
-        "version": "0.1.0",
+        "version": "1.0.0",
     }
     raw_text = response.text
     assert "secret_user" not in raw_text

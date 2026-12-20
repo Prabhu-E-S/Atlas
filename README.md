@@ -17,6 +17,7 @@
 - **Phase 11 (Gmail and Google Calendar integration):** Implemented (uncommitted on `dev-prabhu`) — Installed-app / loopback PKCE S256 read-only Google OAuth flow (`gmail.readonly`, `calendar.readonly`, `userinfo.email` strictly enforced; write/send/modify scopes rejected and zero mutation endpoints exposed) with client config and tokens kept strictly in Windows Credential Manager (`CredentialStore`), incremental Gmail (`historyId` with `404` fallback) & Google Calendar (`syncToken` with `410` fallback, timezone/all-day/`RRULE` normalization, overlap conflict detection) adapters, evidence-linked `ProposedTask` queue (`0008_google_integration`) requiring explicit confirmation into `Task` + `EvidenceLink`, 4 read-only harness tools (`search_email_metadata`, `get_email_message_detail`, `list_calendar_events`, `find_schedule_windows`) wired to `CommunicationAgent` & `PlanningAgent`, Settings Google panel, and live `Inbox` & `Calendar` views.
 - **Phase 12 (Controlled task execution):** Implemented (uncommitted on `dev-prabhu`) — Typed `ActionPlan` / `ActionStep` / `LocalActionArtifact` persistence (`0009_action_plans`), schema-validated `ActionPlannerService` & `ActionExecutionService` backed by the startup-frozen `ToolRegistry`, 4 idempotent local reversible harness tools (`create_local_task`, `update_local_task_status`, `save_local_note`, `prepare_unsent_draft` — 18 total allow-listed tools), external writes & v1 destructive actions locked off by default (`HARNESS_EXTERNAL_WRITES_ENABLED=false`, `HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`), untrusted-input approval enforcement, canonical SHA-256 `payload_hash` binding with automatic approval invalidation on payload edits, crash/timeout `outcome_unknown` reconciliation (`/api/v1/action-plans/recover` and `/reconcile`), cancellation rollback notices, and interactive Approval Cards / Artifacts UI in `Tasks` and `Settings`.
 - **Phase 14 (Security, privacy and reliability):** Implemented (uncommitted on `dev-prabhu`) — Threat model (`docs/security/threat-model.md`), loopback bind enforcement and `LocalSecurityMiddleware` origin/CSRF checks + security headers (`backend/app/core/security.py`), secret-redacting structured logging (`backend/app/core/logging.py`), symlink-safe document import validation, local backup/restore scripts (`scripts/backup.ps1`, `scripts/restore.ps1`), credential rotation & degraded-mode recovery runbook (`docs/operations.md`), and Phase 14 security test suite (`backend/tests/security/test_phase14_security.py`).
+- **Phase 15 (ATLAS v1 release and operational polish):** Implemented (`v1.0.0`, uncommitted on `dev-prabhu`) — Unified cross-source global search (`/api/v1/search` + `Ctrl+K` provenance popover in `AppShell`), v1 runtime/policy/remediation diagnostics (`/api/v1/system/diagnostics` + Settings diagnostics panel), production-like local launcher (`scripts/start.ps1`), cross-source E2E smoke suite (`backend/tests/e2e/test_v1_e2e_smoke.py`), and complete v1 installation/known-limitations documentation.
 
 ## Prerequisites (Windows)
 - Python 3.12 (`py -3.12`)
@@ -49,11 +50,20 @@
    .\.venv\Scripts\alembic.exe upgrade head
    ```
    See [docs/operations.md](./docs/operations.md) for the exact SQL, loopback binding check, and backup/restore commands.
+5. Download required local Ollama models (`127.0.0.1:11434`):
+   ```powershell
+   ollama pull qwen3:4b-instruct
+   ollama pull nomic-embed-text
+   ```
 
 ## Running Locally
-Start backend (`http://127.0.0.1:8000`) and frontend (`http://127.0.0.1:5173`) in separate PowerShell windows:
+Start backend (`http://127.0.0.1:8000`) and frontend (`http://127.0.0.1:5173`) in development mode:
 ```powershell
 .\scripts\dev.ps1
+```
+Or run the production-like local build (`uvicorn` without `--reload` + built Vite preview):
+```powershell
+.\scripts\start.ps1 -Rebuild
 ```
 Or manually in two terminals:
 - **Backend:**
@@ -80,6 +90,13 @@ Run automated backend tests, linting, frontend typecheck, and production build:
 - [docs/roadmap.md](./docs/roadmap.md) — 15-phase implementation roadmap
 - [docs/decisions.md](./docs/decisions.md) — Architectural decision records
 - [docs/operations.md](./docs/operations.md) — Verified environment versions and operating commands
+- [docs/security/threat-model.md](./docs/security/threat-model.md) — Phase 14 threat model and residual risks
+
+## ATLAS v1.0.0 Known Limitations & Deferred Scope
+- **Local-only runtime:** ATLAS runs only while the laptop/services are awake (`127.0.0.1` loopback); it does not perform 24/7 cloud monitoring or remote push notifications.
+- **Read-only external integrations:** GitHub, Gmail, and Google Calendar adapters remain strictly read-only in v1; external mutations (`HARNESS_EXTERNAL_WRITES_ENABLED=false`) and destructive operations (`HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`) are disabled by default.
+- **Vector search fallback:** Local Windows PostgreSQL 18 uses exact-scan cosine + lexical scoring (`local_exact_scan`) because `pgvector` is not installed.
+- **Optional post-v1 features (deferred):** Local MCP servers, OS desktop toast notifications, local voice, and automated git release tagging (`git tag -a v1.0.0 -m "ATLAS v1.0.0"` once committed).
 
 
 ## Phase 13 - Proactive intelligence and scheduling
