@@ -31,6 +31,10 @@ dev = [
     "ruff>=0.8.0,<1.0.0",
 ]
 
+[tool.setuptools.packages.find]
+include = ["app*"]
+exclude = ["alembic*", "tests*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
