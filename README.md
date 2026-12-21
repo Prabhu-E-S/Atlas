@@ -1,132 +1,200 @@
-# ATLAS
+# ATLAS — Local-First Personal Intelligence & Controlled Execution Workspace
 
-**ATLAS** is a zero-cost, local-first personal intelligence workspace built for Windows.
+**ATLAS** (`v1.0.0`) is a **zero-cost (₹0), local-first AI personal intelligence workspace** built for Windows. Unlike simple RAG wrappers or autonomous scripts, ATLAS separates **untrusted external content**, **structured provenance memory**, **workflow orchestration**, and **server-enforced tool execution** behind explicit cryptographic approvals.
 
-## Current Status
-- **Phase 13 (Proactive intelligence and scheduling):** Implemented; durable scheduler, evidence-backed briefings, deadline/conflict checks, schedule controls and run notifications. Local PostgreSQL migration `0010_scheduling` applied.
-- **Phase 01 (Development environment and repository foundation):** Completed on branch `dev-prabhu`.
-- **Phase 02 (Application shell: frontend and backend):** Implemented (uncommitted on `dev-prabhu`).
-- **Phase 03 (Local AI inference):** Implemented (uncommitted on `dev-prabhu`) — provider-neutral `ModelService` backed by local Ollama (`http://127.0.0.1:11434`, `qwen3:4b-instruct`), `/api/v1/chat` SSE streaming & `/api/v1/chat/capabilities`, single-request concurrency limit, cancellation/timeouts, and `Ask ATLAS` streaming UI.
-- **Phase 04 (Database and persistent conversations):** Completed on `dev-prabhu` — SQLAlchemy 2.x `Conversation` and `Message` models, Alembic migration (`0001_conversations`), `ConversationRepository` & `ConversationService`, `/api/v1/conversations` endpoints, persistent `Ask ATLAS` history sidebar, DB readiness checks, and `scripts/backup.ps1` (verified against local PostgreSQL 18).
-- **Phase 05 (Structured context engine and provenance):** Implemented (uncommitted on `dev-prabhu`) — 8 knowledge & provenance tables (`projects`, `people`, `tasks`, `decisions`, `calendar_events`, `source_records`, `relationships`, `evidence_links`, Alembic migration `0002_knowledge_evidence`), `KnowledgeRepository` & `ContextService`, `/api/v1/projects`, `/api/v1/tasks`, and `/api/v1/context` endpoints, plus database-backed `Projects` & `Tasks` UI views with a Source & Evidence detail panel.
-- **Phase 06 (Document ingestion and retrieval-augmented generation):** Implemented (uncommitted on `dev-prabhu`) — Safe local parsers (`PyMuPDF`, `python-docx`, UTF-8 Markdown/text), structural chunking with page/heading coordinates, Alembic migration `0003_documents_rag` (`documents`, `document_versions`, `document_chunks`, `chunk_embeddings`), loopback Ollama `nomic-embed-text` (`768` dims) embeddings with explicit PostgreSQL `local_exact_scan` vector fallback (since `pgvector` is not installed on local PostgreSQL 18 Windows), `/api/v1/documents/*` + cited `use_documents` support on `/api/v1/chat`, and the `Research` library/search/citation preview view.
-- **Phase 07 (ATLAS agent harness):** Implemented (uncommitted on `dev-prabhu`) — Startup-frozen `ToolRegistry`, server-side permission policy (`read_only`, `local_write`, `external_write`, `destructive`), payload-hash bound `ApprovalService`, `ExecutionBudget` timeouts/caps/retry rules (`ToolExecutionService`), redacted `AuditRecorder` (`approvals`, `tool_executions`, `audit_events` in Alembic migration `0004_agent_harness`), `/api/v1/approvals/*` endpoints, and Settings harness/approval diagnostics.
-- **Phase 08 (LangGraph orchestration):** Implemented (uncommitted on `dev-prabhu`) — Persistent `StateGraph` (`load_conversation`, `classify_request`, `load_context`, `plan`, conditional routing, `run_read_tool`, `prepare_approval`, `wait_for_approval` with `interrupt()`/resume, `execute_approved_action`, `compose_response`, `handle_failure`, `persist_result`), PostgreSQL checkpointer (`AsyncBridgePostgresSaver`), `agent_runs` table (`0005_langgraph_workflows`), `/api/v1/workflows/runs*` JSON + SSE endpoints, and `Activity` UI workflow runner, event timeline, and inline approval resume controls.
-- **Phase 09 (Specialized agents):** Implemented (uncommitted on `dev-prabhu`) — Shared `AgentSpec` & `SpecializedAgentRunner`, 4 role-scoped agents (`ProjectAgent`, `ResearchAgent`, `PlanningAgent`, `CommunicationAgent`) sharing `ModelService` and strictly enforced allow-listed read-only tools via `ToolExecutionService`, sequential LangGraph supervisor (`supervisor_step` + `aggregate_results`) with hard delegation caps, explicit unresolved disagreement detection (`AgentDisagreement`), Alembic migration `0006_specialized_agents`, curated evaluation fixtures (`backend/tests/evaluations/`), and multi-agent conflict/provenance UI in `Activity`.
-- **Phase 10 (GitHub integration):** Implemented (uncommitted on `dev-prabhu`) — Strictly read-only fine-grained PAT workflow backed by OS Credential Store (`keyring` / Windows Credential Manager, never stored in DB or frontend), rate-limit-aware `GitHubClient` (`Link` pagination, 401/403/404/429 handling, timeouts), normalized `SourceRecord` + `ExternalObjectMap` + `IntegrationSyncRun` tables (`0007_github_integration`), explicit repository allow-listing with many-to-one ATLAS Project links, 4 read-only harness tools (`list_repositories`, `get_repository_activity`, `list_open_issues`, `get_pull_request_summary`) wired to `ProjectAgent`, Settings GitHub allow-list/sync UI, and Project activity panel.
-- **Phase 11 (Gmail and Google Calendar integration):** Implemented (uncommitted on `dev-prabhu`) — Installed-app / loopback PKCE S256 read-only Google OAuth flow (`gmail.readonly`, `calendar.readonly`, `userinfo.email` strictly enforced; write/send/modify scopes rejected and zero mutation endpoints exposed) with client config and tokens kept strictly in Windows Credential Manager (`CredentialStore`), incremental Gmail (`historyId` with `404` fallback) & Google Calendar (`syncToken` with `410` fallback, timezone/all-day/`RRULE` normalization, overlap conflict detection) adapters, evidence-linked `ProposedTask` queue (`0008_google_integration`) requiring explicit confirmation into `Task` + `EvidenceLink`, 4 read-only harness tools (`search_email_metadata`, `get_email_message_detail`, `list_calendar_events`, `find_schedule_windows`) wired to `CommunicationAgent` & `PlanningAgent`, Settings Google panel, and live `Inbox` & `Calendar` views.
-- **Phase 12 (Controlled task execution):** Implemented (uncommitted on `dev-prabhu`) — Typed `ActionPlan` / `ActionStep` / `LocalActionArtifact` persistence (`0009_action_plans`), schema-validated `ActionPlannerService` & `ActionExecutionService` backed by the startup-frozen `ToolRegistry`, 4 idempotent local reversible harness tools (`create_local_task`, `update_local_task_status`, `save_local_note`, `prepare_unsent_draft` — 18 total allow-listed tools), external writes & v1 destructive actions locked off by default (`HARNESS_EXTERNAL_WRITES_ENABLED=false`, `HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`), untrusted-input approval enforcement, canonical SHA-256 `payload_hash` binding with automatic approval invalidation on payload edits, crash/timeout `outcome_unknown` reconciliation (`/api/v1/action-plans/recover` and `/reconcile`), cancellation rollback notices, and interactive Approval Cards / Artifacts UI in `Tasks` and `Settings`.
-- **Phase 14 (Security, privacy and reliability):** Implemented (uncommitted on `dev-prabhu`) — Threat model (`docs/security/threat-model.md`), loopback bind enforcement and `LocalSecurityMiddleware` origin/CSRF checks + security headers (`backend/app/core/security.py`), secret-redacting structured logging (`backend/app/core/logging.py`), symlink-safe document import validation, local backup/restore scripts (`scripts/backup.ps1`, `scripts/restore.ps1`), credential rotation & degraded-mode recovery runbook (`docs/operations.md`), and Phase 14 security test suite (`backend/tests/security/test_phase14_security.py`).
-- **Phase 15 (ATLAS v1 release and operational polish):** Implemented (`v1.0.0`, uncommitted on `dev-prabhu`) — Unified cross-source global search (`/api/v1/search` + `Ctrl+K` provenance popover in `AppShell`), v1 runtime/policy/remediation diagnostics (`/api/v1/system/diagnostics` + Settings diagnostics panel), production-like local launcher (`scripts/start.ps1`), cross-source E2E smoke suite (`backend/tests/e2e/test_v1_e2e_smoke.py`), and complete v1 installation/known-limitations documentation.
+Every service runs strictly on local loopback (`127.0.0.1`) using **FastAPI**, **PostgreSQL 18**, **LangGraph**, **Ollama**, and **React 19 + TypeScript**, with zero paid cloud dependencies or remote telemetry.
 
-## Prerequisites (Windows)
-- Python 3.12 (`py -3.12`)
-- Node.js & npm (compatible with Vite)
-- Git
-- PostgreSQL 18 (required starting Phase 04)
-- Ollama (required starting Phase 03, with `qwen3:4b-instruct` for chat and `nomic-embed-text` for Phase 06 embeddings)
+---
 
-## Quick Setup (Fresh Windows Machine)
-1. Copy the environment templates (optional in Phase 01, defaults bind to loopback):
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    UI["React 19 + TypeScript UI\n127.0.0.1:5173"] -->|Origin & CSRF Guarded /api/v1| API["FastAPI Backend\n127.0.0.1:8000"]
+    API --> LG["LangGraph StateGraph + Supervisor\n(4 Role-Scoped Agents)"]
+    LG --> Harness["Agent Harness & Policy Engine\n(18 Allow-Listed Tools, SHA-256 Approvals)"]
+    API --> Harness
+    API --> Sched["APScheduler 3.11.3\n(Atomic PG Lease & Briefings)"]
+    Harness --> DB[("PostgreSQL 18\n10 Alembic Migrations")]
+    API --> DB
+    API --> Ollama["Local Ollama Runtime\n127.0.0.1:11434"]
+    API --> Ext["Read-Only Adapters\nGitHub PAT | Google OAuth PKCE"]
+    Ext --> Creds["Windows Credential Manager\n(keyring)"]
+```
+
+---
+
+## Core Features & Working Functionality
+
+### 1. Local AI Inference & Persistent Chat (`Ask ATLAS`)
+- **Loopback Ollama Integration:** Streams responses via SSE (`/api/v1/chat`) using local `qwen3:4b-instruct` with configurable timeouts (`120s`), single-slot concurrency locking (`429 model_busy` protection), and cooperative `Stop` cancellation.
+- **Persistent Conversation History:** Full turn history stored in PostgreSQL (`conversations`, `messages`) with paginated loading and cascading deletion directly from the sidebar.
+- **Incomplete-Turn Safety:** Disconnected or interrupted streams persist partial responses with explicit `incomplete` / `error` status rather than falsely marking turns completed.
+
+### 2. Structured Context & Provenance Engine (`Projects`, `Tasks`)
+- **Typed Knowledge Graph:** Models **Projects**, **Tasks**, **Decisions**, **People**, **Calendar Events**, **Source Records**, typed **Relationships**, and **Evidence Links** in PostgreSQL rather than untyped JSON blobs.
+- **Provenance & Contradiction Tracking:** Every fact tracks its `source_record_id` and `observed_at` timestamp. Conflicting decisions and superseded history remain queryable rather than overwritten silently.
+
+### 3. Local Document Ingestion & Hybrid RAG (`Research`)
+- **Safe Document Parsing:** Supports **PDF** (`PyMuPDF`), **DOCX** (`python-docx`), **Markdown**, and **UTF-8 TXT** via multipart upload or allow-listed local folder import (`DOCUMENT_IMPORT_ROOTS` / `data/imports/`).
+- **Path & Symlink Hardening:** Enforces file size limits (`10 MB` default), canonical path traversal checks, and explicit symlink rejection before reading disk files.
+- **Local Hybrid Retrieval:** Generates `768`-dimension dense embeddings locally via Ollama `nomic-embed-text` and combines cosine similarity + lexical scoring (`local_exact_scan` in PostgreSQL, automatically falling back to `lexical_only` mode when embeddings are unavailable). Ask queries support both `Research` Q&A and `Use Documents` grounding in `Ask ATLAS` with inline chunk citations.
+
+### 4. Multi-Agent LangGraph Orchestration (`Activity`)
+- **Durable Workflow Execution:** Runs a persistent `StateGraph` backed by `AsyncBridgePostgresSaver` (Windows `ProactorEventLoop`-compatible PostgreSQL checkpointing) supporting live SSE progress streaming (`node_transition`, `agent_started`, `tool_completed`, `workflow_paused`).
+- **Sequential Role-Scoped Supervisor:** Routes tasks sequentially across 4 isolated specialists (`project_agent`, `research_agent`, `planning_agent`, `communication_agent`) with bounded delegation depth, narrow `ContextPackage` isolation, per-agent tool allow-lists, and explicit **`UnresolvedDisagreement`** surfacing when sources conflict.
+- **Human-in-the-Loop Interrupts:** Pauses cleanly via `langgraph.types.interrupt()` before gated actions and resumes across server restarts without repeating completed nodes.
+
+### 5. Permission-Enforced Harness & Controlled Task Execution (`Tasks`, `Settings`)
+- **Startup-Frozen Tool Registry (`18` Tools):** Combines `14` read-only tools across workspace, documents, GitHub, Gmail, and Calendar with `4` idempotent local-only write tools (`create_local_task`, `update_local_task_status`, `save_local_note`, `prepare_unsent_draft`).
+- **Strict Policy & Untrusted Input Isolation:** Classifies every operation into `read_only`, `local_reversible`, `external_write`, or `destructive`. External mutations (`HARNESS_EXTERNAL_WRITES_ENABLED=false`) and v1 destructive actions (`HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`) remain disabled by default. Flagging `untrusted_input_present=True` enforces manual review even if `HARNESS_LOCAL_WRITES_AUTO_ALLOWED=true`.
+- **Cryptographic Payload-Hash Approvals:** Approval cards display the exact target, account, expected side effect, requested permission, expiration, and canonical SHA-256 **`payload_hash`**. Editing any step argument (`PATCH`) invalidates prior approvals automatically and logs an audit event.
+- **Crash Recovery & Plan Cancellation:** Interrupted `running` steps or timed-out external writes transition to `outcome_unknown` and block blind retries until reconciled (`/reconcile`); cancelling a plan stops pending steps and surfaces explicit non-rollback warnings for already completed local work.
+
+### 6. Read-Only External Integrations (`Inbox`, `Calendar`, `Projects`, `Settings`)
+- **GitHub (Fine-Grained PAT):** Token stored strictly in **Windows Credential Manager** via `keyring` (never persisted in PostgreSQL, `.env`, or frontend state). Supports explicit repository allow-listing (`403 github_repo_not_allowlisted` if unselected), many-to-one ATLAS Project linking, incremental sync with `content_hash` deduplication, and 4 read-only `ProjectAgent` tools.
+- **Gmail & Google Calendar (OAuth 2.0 PKCE):** Loopback installed-app OAuth (`S256` PKCE) strictly enforcing read-only scopes (`gmail.readonly`, `calendar.readonly`, `userinfo.email`) and rejecting mutation scopes (`403 google_scope_forbidden`). Syncs **Primary Inbox** emails (unread prioritized, deletion/category pruning supported), extracts evidence-linked **`ProposedTask`** candidates requiring explicit human confirmation into `Tasks`, and normalizes Calendar timezones, all-day events, `RRULE` recurrences, and overlap conflicts.
+
+### 7. Proactive Local Scheduling & Global Search (`Overview`, `Ctrl+K`)
+- **Durable Local Scheduler:** `APScheduler 3.11.3` dispatches across PostgreSQL (`scheduled_jobs`, `job_runs`, `scheduler_leases`) with an atomic worker lease, unique occurrence deduplication, startup misfire coalescing, bounded retries (max 3 attempts), and `1`-hour rate-limit cooldowns.
+- **Evidence-Backed Briefings & Deadline Scans:** Generates daily briefings, `7`-day weekly reviews, and timezone-aware (`Asia/Kolkata` default) deadline/conflict scans surfaced in `Overview` and `Activity`—while communicating honestly that scheduling runs only while ATLAS is running locally.
+- **Unified Global Search (`/api/v1/search`):** `Ctrl+K` command bar queries structured entities and document chunks separately, merging ranked results with `source_type` filters, provenance links, timestamps, and disconnected-integration warnings.
+
+### 8. Security, Privacy & Reliability Controls
+- **Threat Model & Hardening:** Documented in [docs/security/threat-model.md](./docs/security/threat-model.md). Enforces loopback-only server binding in non-test modes, `LocalSecurityMiddleware` origin/`Referer`/`Sec-Fetch-Site` CSRF blocking on state-changing routes (`403`), and defensive headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`).
+- **Log Redaction:** `RedactingLogFilter` scrubs GitHub PATs, Google OAuth tokens, Bearer headers, and PostgreSQL credentials while bounding log lengths.
+- **Diagnostics & Recovery:** `GET /api/v1/system/diagnostics` and **Settings -> v1 Runtime & Policy Diagnostics** report component health with remediation steps, backed by PowerShell PostgreSQL backup/restore scripts (`scripts/backup.ps1`, `scripts/restore.ps1`).
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19, TypeScript (~5.7), Vite 6, Vitest 5 + Testing Library, `@phosphor-icons/react` |
+| **Backend API** | Python 3.12, FastAPI, Pydantic Settings, Uvicorn, HTTPX |
+| **Orchestration & Scheduling** | LangGraph (`langgraph-checkpoint-postgres`), APScheduler 3.11.3, custom ATLAS Agent Harness |
+| **Database & Storage** | PostgreSQL 18, SQLAlchemy 2.x (`psycopg` 3 + `psycopg-pool`), Alembic (`0001`–`0010`), `keyring` |
+| **Local AI & Documents** | Ollama (`qwen3:4b-instruct`, `nomic-embed-text`), PyMuPDF, `python-docx` |
+
+---
+
+## UI Views (`frontend/src/app/routes.ts`)
+
+| Group | View | Route | Purpose |
+|---|---|---|---|
+| **MAIN** | **Overview** | `/` | Bento dashboard with live counts, briefing highlights, scheduled job results, and service status |
+| **MAIN** | **Ask ATLAS** | `/ask` | Streaming local AI chat, conversation history management, and optional RAG citations |
+| **MAIN** | **Projects** | `/projects` | Project workspace linking tasks, active/superseded/conflicting decisions, GitHub activity, and evidence |
+| **MAIN** | **Tasks** | `/tasks` | Task commitments, evidence inspector, and controlled `ActionPlan` / Approval Cards panel |
+| **WORKSPACE** | **Inbox** | `/inbox` | Read-only Gmail Primary Inbox triage, project linking, and `ProposedTask` confirmation |
+| **WORKSPACE** | **Calendar** | `/calendar` | Chronological schedule with timezone preservation, `RRULE` tags, all-day badges, and overlap conflicts |
+| **WORKSPACE** | **Research** | `/research` | Local PDF/DOCX/MD/TXT library, hybrid search, cited synthesis, and chunk preview |
+| **SYSTEM** | **Activity** | `/activity` | LangGraph workflow runner, SSE event timeline, approval resume controls, and scheduler history |
+| **SYSTEM** | **Settings** | `/settings` | System readiness, harness tool/approval audit logs, GitHub/Google integrations, schedules, and v1 diagnostics |
+
+---
+
+## Repository Structure
+
+```text
+Atlas/
+├── backend/
+│   ├── alembic/versions/          # 10 migrations (0001_conversations -> 0010_create_scheduling)
+│   ├── app/
+│   │   ├── agents/                # 4 role-scoped agents (project, research, planning, communication)
+│   │   ├── api/v1/                # 14 versioned REST/SSE routers (system, search, chat, action_plans, ...)
+│   │   ├── core/                  # Config, error envelopes, LocalSecurityMiddleware, RedactingLogFilter
+│   │   ├── database/models/       # SQLAlchemy 2.x models across all domains
+│   │   ├── documents/             # File parsers, chunker, Ollama embeddings, hybrid retrieval
+│   │   ├── harness/               # Frozen ToolRegistry, policy engine, SHA-256 approvals, audit, 18 tools
+│   │   ├── integrations/          # Windows Credential Store, read-only GitHub, Google PKCE, Gmail, Calendar
+│   │   ├── scheduler/             # APScheduler engine and allow-listed local job handlers
+│   │   ├── services/              # ActionPlanner, ActionExecution, GlobalSearch, Briefing, Deadlines, Context
+│   │   └── workflows/             # LangGraph StateGraph, supervisor, and AsyncBridgePostgresSaver
+│   └── tests/                     # Automated unit, API, evaluation, security, scheduling, and E2E suites
+├── frontend/
+│   └── src/
+│       ├── app/                   # Shell, Ctrl+K global search bar, history router
+│       ├── features/              # Views for Overview, Ask ATLAS, Projects, Tasks, Approvals, Inbox, Calendar, Research, Activity, Scheduling, Settings
+│       └── services/              # Typed HTTP + SSE client (api.ts)
+├── docs/                          # Architecture, ADRs (ADR-001..018), Roadmap, Operations, Threat Model
+└── scripts/                       # dev.ps1, start.ps1, check.ps1, backup.ps1, restore.ps1
+```
+
+---
+
+## Prerequisites & Fresh Setup (Windows)
+
+### Prerequisites
+- **Python 3.12** (`py -3.12`)
+- **Node.js & npm** (compatible with Vite 6)
+- **PostgreSQL 18** (`127.0.0.1:5432`)
+- **Ollama** (`127.0.0.1:11434`)
+
+### Installation
+1. **Copy environment templates** (defaults bind strictly to loopback):
    ```powershell
    Copy-Item .env.example .env
    Copy-Item frontend\.env.example frontend\.env
    ```
-2. Set up the Python 3.12 backend virtual environment:
+2. **Create Python 3.12 backend environment:**
    ```powershell
    cd backend
    py -3.12 -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
    ```
-3. Install frontend dependencies:
+3. **Install frontend dependencies:**
    ```powershell
    cd ..\frontend
    npm install
    ```
-4. Configure local PostgreSQL (required for persistent chat history in Phase 04+):
-   - Create a dedicated local role (`atlas`) and database (`atlas`), set `DATABASE_URL` in `.env`, and run:
+4. **Configure PostgreSQL 18 & apply all 10 migrations** (see [docs/operations.md](./docs/operations.md) for SQL setup):
    ```powershell
    cd ..\backend
    .\.venv\Scripts\alembic.exe upgrade head
    ```
-   See [docs/operations.md](./docs/operations.md) for the exact SQL, loopback binding check, and backup/restore commands.
-5. Download required local Ollama models (`127.0.0.1:11434`):
+5. **Pull required local Ollama models:**
    ```powershell
    ollama pull qwen3:4b-instruct
    ollama pull nomic-embed-text
    ```
 
-## Running Locally
-Start backend (`http://127.0.0.1:8000`) and frontend (`http://127.0.0.1:5173`) in development mode:
-```powershell
-.\scripts\dev.ps1
-```
-Or run the production-like local build (`uvicorn` without `--reload` + built Vite preview):
-```powershell
-.\scripts\start.ps1 -Rebuild
-```
-Or manually in two terminals:
-- **Backend:**
-  ```powershell
-  cd backend
-  .\.venv\Scripts\Activate.ps1
-  python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-  ```
-- **Frontend:**
-  ```powershell
-  cd frontend
-  npm run dev -- --host 127.0.0.1 --port 5173
-  ```
+---
 
-## Verification Checks
-Run automated backend tests, linting, frontend typecheck, and production build:
-```powershell
-.\scripts\check.ps1
-```
+## Running & Operations (PowerShell)
 
-## Documentation
-- [AGENTS.md](./AGENTS.md) — Repository engineering rules
-- [docs/architecture.md](./docs/architecture.md) — Current system architecture
-- [docs/roadmap.md](./docs/roadmap.md) — 15-phase implementation roadmap
-- [docs/decisions.md](./docs/decisions.md) — Architectural decision records
-- [docs/operations.md](./docs/operations.md) — Verified environment versions and operating commands
-- [docs/security/threat-model.md](./docs/security/threat-model.md) — Phase 14 threat model and residual risks
+| Command | Purpose |
+|---|---|
+| `.\scripts\dev.ps1` | Starts FastAPI (`127.0.0.1:8000 --reload`) and Vite dev server (`127.0.0.1:5173`) |
+| `.\scripts\start.ps1 -Rebuild` | Builds production frontend bundle and launches non-reload backend + Vite preview on `127.0.0.1` |
+| `.\scripts\check.ps1` | Runs full verification: `pytest`, `ruff check .`, `vitest`, `tsc --noEmit`, and `vite build` |
+| `.\scripts\backup.ps1` | Creates a custom-format PostgreSQL dump inside gitignored `data/backups/` |
+| `.\scripts\restore.ps1 -BackupFile "<path>"` | Restores a backup dump strictly into a loopback PostgreSQL database and reports table count |
 
-## ATLAS v1.0.0 Known Limitations & Deferred Scope
-- **Local-only runtime:** ATLAS runs only while the laptop/services are awake (`127.0.0.1` loopback); it does not perform 24/7 cloud monitoring or remote push notifications.
-- **Read-only external integrations:** GitHub, Gmail, and Google Calendar adapters remain strictly read-only in v1; external mutations (`HARNESS_EXTERNAL_WRITES_ENABLED=false`) and destructive operations (`HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`) are disabled by default.
-- **Vector search fallback:** Local Windows PostgreSQL 18 uses exact-scan cosine + lexical scoring (`local_exact_scan`) because `pgvector` is not installed.
-- **Optional post-v1 features (deferred):** Local MCP servers, OS desktop toast notifications, local voice, and automated git release tagging (`git tag -a v1.0.0 -m "ATLAS v1.0.0"` once committed).
+---
 
+## Verified Quality Gates
+Observed from the latest `.\scripts\check.ps1` run:
+- **Backend Tests (`pytest`):** `77 passed` (covering API contracts, LangGraph interrupts/recovery, multi-agent isolation & evaluations, GitHub/Google read-only adapters, Phase 12 action approvals/cancellations, Phase 13 scheduler leases/misfires/rate-limits, Phase 14 security/CSRF/path-traversal/log-redaction, and Phase 15 cross-source E2E smoke tests).
+- **Backend Lint (`ruff check .`):** `All checks passed!`
+- **Frontend Tests (`vitest run`):** `22 passed` across `3` test suites (`api.test.ts`, `SchedulingPanel.test.tsx`, `App.test.tsx`).
+- **Frontend Typecheck & Production Build:** `tsc --noEmit` and `vite build` clean (`0` errors).
 
-## Phase 13 - Proactive intelligence and scheduling
+---
 
-APScheduler 3.11.3 drives a 10-second local poll. PostgreSQL is the source of truth
-for scheduled_jobs, job_runs (including briefing/deadline results), and scheduler_leases.
-A global atomic lease serializes work across workers; a unique occurrence key deduplicates
-runs. The lease expires after 600 seconds; each handler has a 240-second timeout.
-Interrupted runs become visible errors rather than silently repeating.
+## Known Limitations (v1.0.0)
+- **Single-User Local Execution:** Scheduled checks and briefings execute only while the local machine and ATLAS processes are awake (`127.0.0.1` loopback; no 24/7 background cloud service or remote push).
+- **Read-Only External Integrations:** GitHub, Gmail, and Google Calendar connectors are strictly read-only in v1 (`HARNESS_EXTERNAL_WRITES_ENABLED=false`, `HARNESS_DESTRUCTIVE_WRITES_ENABLED=false`); outbound email/PR drafts remain unsent local review artifacts.
+- **Exact-Scan Vector Fallback:** Windows PostgreSQL 18 uses `local_exact_scan` cosine + lexical retrieval in `chunk_embeddings` because `pgvector` is not required/installed on Windows by default.
+- **Deferred Post-v1 Scope:** Local MCP servers, OS desktop toast notifications, and local voice interfaces are deferred beyond `v1.0.0`.
 
-Settings exposes seven explicit job types: GitHub/Gmail/Calendar read-only sync,
-daily briefing, weekly review, deadline scan, and integration health check.
-No schedules are created automatically. Configure cron and timezone (Asia/Kolkata by
-default), pause/resume, run now, edit, and inspect/retry safe failures. Numeric cron
-weekdays follow APScheduler: Monday=0; named weekdays avoid ambiguity.
-Overview and Activity show persistent run history, evidence references and notifications.
-Briefings use bounded actual tasks/events/source records. Weekly reviews use a seven-day
-source window; daily uses one day. Deadline scans exclude completed/cancelled tasks,
-exclude cancelled/past events, and report timed-event overlaps.
+---
 
-Missed occurrences coalesce into one catch-up run on startup. Pausing does not cancel
-an already executing sync; pending runs are skipped. Resume calculates a future occurrence.
-Transient safe failures retry at most three attempts, with 60/120-second backoff;
-rate limits use a conservative one-hour cooldown. No external writes, arbitrary code,
-serialized callable jobs, desktop push provider, or background cloud monitoring.
-SCHEDULER_ENABLED=false stops automatic dispatch. Queued work waits until re-enabled.
-Results contain private summaries in the local database, never application logs.
-
-Run `backend/.venv/Scripts/alembic.exe upgrade head` from backend before starting the
-updated application. Migration 0010_scheduling adds the three tables. Existing Phase 12
-data is retained. This version must run with the completed 0010 schema (not an earlier
-unapplied draft). The scheduled-results display is capped at the 50 most recent runs;
-older history remains in the database. Desktop toast notifications are deferred.
+## Further Documentation
+- [AGENTS.md](./AGENTS.md) — Permanent repository engineering and safety rules
+- [docs/architecture.md](./docs/architecture.md) — Detailed subsystem, endpoint, and service layout
+- [docs/decisions.md](./docs/decisions.md) — Architectural Decision Records (`ADR-001` through `ADR-018`)
+- [docs/operations.md](./docs/operations.md) — Database setup, backup/restore, credential rotation, and degraded-mode recovery
+- [docs/roadmap.md](./docs/roadmap.md) — 15-phase implementation status
+- [docs/security/threat-model.md](./docs/security/threat-model.md) — Trust boundaries, attack vectors, and residual risks
