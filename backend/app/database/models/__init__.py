@@ -35,6 +35,7 @@ from app.database.models.runtime import (
     AuditEvent,
     ToolExecution,
 )
+from app.database.models.scheduling import JobRun, ScheduledJob, SchedulerLease
 
 __all__ = [
     "ActionPlanRow",
@@ -54,12 +55,15 @@ __all__ = [
     "GitHubRepositoryConfig",
     "IntegrationConnection",
     "IntegrationSyncRun",
+    "JobRun",
     "LocalActionArtifactRow",
     "Message",
     "Person",
     "Project",
     "ProposedTask",
     "Relationship",
+    "ScheduledJob",
+    "SchedulerLease",
     "SourceRecord",
     "Task",
     "ToolExecution",

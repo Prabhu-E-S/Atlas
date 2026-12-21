@@ -1601,3 +1601,10 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+.atlas-scheduling { margin-bottom: 20px; overflow-wrap: anywhere; }
+.atlas-scheduling form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.atlas-scheduling label { display: grid; gap: 6px; }
+.atlas-scheduling input, .atlas-scheduling select { background: #1b1c20; color: #fff; border: 1px solid #45464b; padding: 8px; border-radius: 6px; }
+.atlas-scheduling article, .atlas-scheduling details { padding: 12px 0; border-top: 1px solid #45464b; }
+.atlas-scheduling summary { cursor: pointer; }

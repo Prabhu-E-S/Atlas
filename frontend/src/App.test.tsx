@@ -2557,4 +2557,132 @@ describe("ATLAS Dashboard & Local Chat Shell", () => {
       expect(screen.getByText(/No prior steps executed; no side effects require rollback\./i)).toBeInTheDocument();
     });
   });
+
+  it("supports Phase 15 global search provenance results and v1 diagnostics in Settings", async () => {
+    const phase15Status = {
+      ...SAMPLE_STATUS,
+      version: "1.0.0",
+      phase: "phase-15",
+      services: {
+        ...SAMPLE_STATUS.services,
+        database: { status: "reachable", detail: "Schema ready" },
+      },
+      capabilities: {
+        ...SAMPLE_STATUS.capabilities,
+        global_search: {
+          available: true,
+          phase: "Phase 15",
+          detail: "Unified search active",
+        },
+        v1_release: {
+          available: true,
+          phase: "Phase 15",
+          detail: "ATLAS v1 baseline active",
+        },
+      },
+    };
+
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith("/api/v1/system/status")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(phase15Status), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/v1/system/diagnostics")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              version: "1.0.0",
+              phase: "phase-15",
+              overall_status: "ok",
+              chat_model: "qwen3:4b-instruct",
+              embed_model: "nomic-embed-text",
+              model_installed: true,
+              scheduler_enabled: true,
+              external_writes_enabled: false,
+              local_writes_auto_allowed: false,
+              destructive_writes_enabled: false,
+              import_location: "data/imports",
+              backup_location: "data/backups",
+              tool_count: 18,
+              components: [
+                {
+                  name: "FastAPI Backend",
+                  status: "ok",
+                  detail: "Serving /api/v1 on 127.0.0.1:8000",
+                  remediation: null,
+                },
+                {
+                  name: "GitHub",
+                  status: "disconnected",
+                  detail: "Not connected",
+                  remediation: "Connect GitHub in Settings -> Integrations if needed.",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              query: "Launch",
+              source_type: null,
+              items: [
+                {
+                  id: "doc-hit-1",
+                  source_type: "document",
+                  title: "Atlas Launch Runbook",
+                  snippet: "[Page 1] Verify local backups",
+                  score: 0.95,
+                  observed_at: "2026-12-20T00:00:00Z",
+                  provenance: "document://doc-1#chk-1",
+                  route_id: "research",
+                },
+              ],
+              total: 1,
+              warnings: ["GitHub is disconnected; live GitHub repositories/PRs are not synced."],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/schedules")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ jobs: [], runs: [], running: false, error: null, notice: "" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    const searchInput = screen.getByLabelText("Search or jump to a view");
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: "Launch" } });
+
+    await waitFor(() => {
+      expect(screen.getByText("Atlas Launch Runbook")).toBeInTheDocument();
+      expect(screen.getByText(/document:\/\/doc-1#chk-1/i)).toBeInTheDocument();
+      expect(screen.getByText(/GitHub is disconnected/i)).toBeInTheDocument();
+    });
+
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    fireEvent.click(within(primaryNav).getByRole("link", { name: /Settings/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("ATLAS v1 diagnostics")).toBeInTheDocument();
+      expect(screen.getByText(/qwen3:4b-instruct \/ nomic-embed-text/i)).toBeInTheDocument();
+      expect(screen.getByText(/data\/imports \| data\/backups/i)).toBeInTheDocument();
+    });
+  });
 });

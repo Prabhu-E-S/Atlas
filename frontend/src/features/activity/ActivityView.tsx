@@ -1,3 +1,4 @@
+import { SchedulingPanel } from "../scheduling/SchedulingPanel";
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
 import { ShieldCheck } from "@phosphor-icons/react/dist/icons/ShieldCheck";
 import { Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
@@ -122,6 +123,7 @@ export function ActivityView() {
 
   return (
     <div className="atlas-content">
+      <SchedulingPanel />
       <header className="atlas-hero-row">
         <div>
           <h1 className="atlas-page-title">Activity</h1>

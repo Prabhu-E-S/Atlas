@@ -12,6 +12,12 @@ import { Pulse } from "@phosphor-icons/react/dist/icons/Pulse";
 import { SquaresFour } from "@phosphor-icons/react/dist/icons/SquaresFour";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSystemStatus } from "../features/system/SystemStatusContext";
+import {
+  ApiClientError,
+  fetchGlobalSearch,
+  type GlobalSearchHit,
+  type SearchSourceType,
+} from "../services/api";
 import { useRouter } from "./router";
 import { APP_ROUTES, type AppRoute, type NavGroup, type RouteId } from "./routes";
 
@@ -44,9 +50,51 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { currentRoute, navigate } = useRouter();
   const { loadStatus, data, refresh } = useSystemStatus();
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchFilter, setSearchFilter] = useState<SearchSourceType | "all">("all");
+  const [globalHits, setGlobalHits] = useState<GlobalSearchHit[]>([]);
+  const [searchWarnings, setSearchWarnings] = useState<string[]>([]);
+  const [searchingGlobal, setSearchingGlobal] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const globalSearchReady = Boolean(data?.capabilities.global_search?.available);
+
+  useEffect(() => {
+    const cleanQ = searchQuery.trim();
+    if (!searchOpen || !globalSearchReady || cleanQ.length < 2) {
+      setGlobalHits([]);
+      setSearchWarnings([]);
+      setSearchingGlobal(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSearchingGlobal(true);
+    const timer = window.setTimeout(() => {
+      void fetchGlobalSearch(
+        {
+          q: cleanQ,
+          source_type: searchFilter === "all" ? undefined : searchFilter,
+          limit: 8,
+        },
+        { signal: controller.signal },
+      )
+        .then((res) => {
+          setGlobalHits(res.items);
+          setSearchWarnings(res.warnings);
+        })
+        .catch((err) => {
+          if (err instanceof ApiClientError && err.isAborted) return;
+          setGlobalHits([]);
+        })
+        .finally(() => {
+          setSearchingGlobal(false);
+        });
+    }, 120);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchOpen, globalSearchReady, searchQuery, searchFilter]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -156,8 +204,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           <form
             className="atlas-search-form"
             role="search"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setSearchOpen(false);
+              }
+            }}
             onSubmit={(e) => {
               e.preventDefault();
+              if (globalHits.length > 0) {
+                navigate(globalHits[0].route_id);
+                setSearchOpen(false);
+                setSearchQuery("");
+                return;
+              }
               if (filteredRoutes.length > 0) {
                 handleSelectRoute(filteredRoutes[0]);
               }
@@ -174,9 +233,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label="Search or jump to a view"
               value={searchQuery}
               onFocus={() => setSearchOpen(true)}
-              onBlur={() => {
-                window.setTimeout(() => setSearchOpen(false), 140);
-              }}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setSearchOpen(true);
@@ -192,6 +248,95 @@ export function AppShell({ children }: { children: ReactNode }) {
                 role="listbox"
                 aria-label="Workspace views"
               >
+                {globalSearchReady && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "6px 10px",
+                      borderBottom: "1px solid rgba(255,255,255,0.08)",
+                    }}
+                  >
+                    <span className="atlas-tag-muted">Filter source</span>
+                    <select
+                      aria-label="Filter global search source"
+                      value={searchFilter}
+                      onChange={(e) =>
+                        setSearchFilter(e.target.value as SearchSourceType | "all")
+                      }
+                      style={{
+                        background: "var(--surface-inset)",
+                        color: "var(--text-primary)",
+                        border: "1px solid rgba(255,255,255,0.12)",
+                        borderRadius: 6,
+                        padding: "2px 6px",
+                        fontSize: "0.75rem",
+                      }}
+                    >
+                      <option value="all">All Sources</option>
+                      <option value="project">Projects</option>
+                      <option value="task">Tasks</option>
+                      <option value="decision">Decisions</option>
+                      <option value="document">Documents</option>
+                      <option value="email">Emails</option>
+                      <option value="calendar_event">Calendar</option>
+                      <option value="github">GitHub</option>
+                    </select>
+                  </div>
+                )}
+
+                {globalSearchReady && searchQuery.trim().length >= 2 && (
+                  <div style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                    {searchingGlobal ? (
+                      <p className="atlas-search-note">Searching workspace...</p>
+                    ) : globalHits.length > 0 ? (
+                      globalHits.map((hit) => (
+                        <button
+                          key={`${hit.source_type}-${hit.id}`}
+                          type="button"
+                          className="atlas-search-item"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            navigate(hit.route_id);
+                            setSearchOpen(false);
+                            setSearchQuery("");
+                          }}
+                        >
+                          <span style={{ textAlign: "left" }}>
+                            <strong style={{ display: "block", fontSize: "0.82rem" }}>
+                              {hit.title}
+                            </strong>
+                            <span
+                              className="atlas-tag-muted"
+                              style={{ display: "block", fontSize: "0.72rem" }}
+                            >
+                              {hit.snippet} • {hit.provenance}
+                              {hit.observed_at
+                                ? ` • ${new Date(hit.observed_at).toLocaleDateString()}`
+                                : ""}
+                            </span>
+                          </span>
+                          <span className="atlas-tag green">{hit.source_type}</span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="atlas-search-note">
+                        No matching records or documents.
+                      </p>
+                    )}
+                    {searchWarnings.length > 0 && (
+                      <p
+                        className="atlas-search-note"
+                        style={{ color: "var(--accent-warm)", fontSize: "0.72rem" }}
+                      >
+                        {searchWarnings[0]}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {filteredRoutes.length > 0 ? (
                   filteredRoutes.map((route) => (
                     <button

@@ -1,3 +1,4 @@
+import { SchedulingPanel } from "../scheduling/SchedulingPanel";
 import { ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
 import { Brain } from "@phosphor-icons/react/dist/icons/Brain";
 import { CalendarBlank } from "@phosphor-icons/react/dist/icons/CalendarBlank";
@@ -147,6 +148,7 @@ export function OverviewDashboard() {
 
   return (
     <div className="atlas-content">
+      <SchedulingPanel />
       <header className="atlas-hero-row">
         <div>
           <h1 className="atlas-page-title">{getGreeting()}</h1>

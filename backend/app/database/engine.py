@@ -124,6 +124,7 @@ class DatabaseManager:
             return DatabaseHealthStatus(
                 status="not_configured",
                 schema_ready=False,
+                scheduling_schema_ready=False,
                 detail="DATABASE_URL is not configured for local PostgreSQL.",
             )
 
@@ -131,6 +132,7 @@ class DatabaseManager:
             return DatabaseHealthStatus(
                 status="unavailable",
                 schema_ready=False,
+                scheduling_schema_ready=False,
                 detail=self._config_error or "Database engine failed to initialize.",
             )
 
@@ -161,6 +163,7 @@ class DatabaseManager:
                 github_schema_ready=False,
                 google_schema_ready=False,
                 actions_schema_ready=False,
+                scheduling_schema_ready=False,
                 detail="Local PostgreSQL database is unreachable or refused connection.",
             )
 
@@ -206,6 +209,7 @@ class DatabaseManager:
             "action_steps",
             "local_action_artifacts",
         } <= tables
+        has_scheduling_schema = {"scheduled_jobs", "job_runs", "scheduler_leases"} <= tables
 
         if not has_conv_schema:
             return DatabaseHealthStatus(
@@ -219,6 +223,7 @@ class DatabaseManager:
                 github_schema_ready=False,
                 google_schema_ready=False,
                 actions_schema_ready=False,
+                scheduling_schema_ready=has_scheduling_schema,
                 detail=(
                     "PostgreSQL connected, but schema migrations are not applied "
                     "(run alembic upgrade head)."
@@ -234,8 +239,23 @@ class DatabaseManager:
             and has_github_schema
             and has_google_schema
             and has_actions_schema
+            and has_scheduling_schema
         ):
             detail = "Local PostgreSQL is connected and schemas are ready."
+        elif (
+            has_context_schema
+            and has_documents_schema
+            and has_harness_schema
+            and has_workflows_schema
+            and has_agents_schema
+            and has_github_schema
+            and has_google_schema
+            and has_actions_schema
+        ):
+            detail = (
+                "Local PostgreSQL is connected (Phase 12 action execution; "
+                "run alembic upgrade head for Phase 13 scheduling)."
+            )
         elif (
             has_context_schema
             and has_documents_schema
@@ -306,6 +326,7 @@ class DatabaseManager:
             github_schema_ready=has_github_schema,
             google_schema_ready=has_google_schema,
             actions_schema_ready=has_actions_schema,
+            scheduling_schema_ready=has_scheduling_schema,
             detail=detail,
         )
 

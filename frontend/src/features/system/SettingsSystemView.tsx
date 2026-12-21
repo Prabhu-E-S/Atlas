@@ -1,3 +1,4 @@
+import { SchedulingPanel } from "../scheduling/SchedulingPanel";
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
 import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 import { Clock } from "@phosphor-icons/react/dist/icons/Clock";
@@ -9,11 +10,13 @@ import {
   fetchApprovals,
   fetchHarnessAudit,
   fetchHarnessTools,
+  fetchSystemDiagnostics,
   getApiBaseUrl,
   rejectHarnessRequest,
   type ApprovalRequestRecord,
   type AuditEventRecord,
   type HarnessToolPublic,
+  type SystemDiagnosticsResponse,
 } from "../../services/api";
 import { ActionPlanApprovalPanel } from "../approvals/ActionPlanApprovalPanel";
 import { GitHubIntegrationPanel } from "../settings/integrations/GitHubIntegrationPanel";
@@ -29,6 +32,9 @@ export function SettingsSystemView() {
   const [auditEvents, setAuditEvents] = useState<AuditEventRecord[]>([]);
   const [harnessError, setHarnessError] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<SystemDiagnosticsResponse | null>(
+    null,
+  );
 
   const harnessReady = Boolean(data?.capabilities.agent_harness?.available);
   const integrationsReady = Boolean(data?.capabilities.integrations?.available);
@@ -38,6 +44,7 @@ export function SettingsSystemView() {
   const actionExecutionReady = Boolean(
     data?.capabilities.action_execution?.available,
   );
+  const v1Ready = Boolean(data?.capabilities.v1_release?.available);
 
   const loadHarnessState = useCallback(
     async (signal?: AbortSignal) => {
@@ -76,6 +83,15 @@ export function SettingsSystemView() {
     return () => controller.abort();
   }, [loadHarnessState]);
 
+  useEffect(() => {
+    if (!v1Ready) return;
+    const controller = new AbortController();
+    void fetchSystemDiagnostics({ signal: controller.signal })
+      .then((res) => setDiagnostics(res))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [v1Ready]);
+
   const handleDecision = async (
     approvalId: string,
     decision: "approve" | "reject",
@@ -101,6 +117,7 @@ export function SettingsSystemView() {
 
   return (
     <div className="atlas-content">
+      <SchedulingPanel controls />
       <header className="atlas-hero-row">
         <div>
           <h1 className="atlas-page-title">Settings</h1>
@@ -354,6 +371,58 @@ export function SettingsSystemView() {
       <GitHubIntegrationPanel integrationsReady={integrationsReady} />
       <GoogleIntegrationPanel googleReady={googleReady} />
       <ActionPlanApprovalPanel actionExecutionReady={actionExecutionReady} />
+
+      {v1Ready && diagnostics && (
+        <section className="atlas-card" aria-label="ATLAS v1 diagnostics">
+          <div className="atlas-card-header">
+            <div>
+              <h2 className="atlas-card-title">v1 Runtime &amp; Policy Diagnostics</h2>
+              <p className="atlas-card-subtitle">
+                Model, import/backup locations, action safety policies, and remediation status
+              </p>
+            </div>
+            <span className={`atlas-tag ${diagnostics.overall_status === "ok" ? "green" : "warm"}`}>
+              v{diagnostics.version} • {diagnostics.overall_status}
+            </span>
+          </div>
+
+          <div className="atlas-capability-grid" style={{ marginBottom: 14 }}>
+            <div className="atlas-capability-item">
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>Chat / Embed Models</span>
+              <strong>{diagnostics.chat_model} / {diagnostics.embed_model}</strong>
+            </div>
+            <div className="atlas-capability-item">
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>Import / Backup Dirs</span>
+              <strong>{diagnostics.import_location} | {diagnostics.backup_location}</strong>
+            </div>
+            <div className="atlas-capability-item">
+              <span className="atlas-kpi-label" style={{ margin: 0 }}>Action Policy Locks</span>
+              <strong>
+                ext: {String(diagnostics.external_writes_enabled)} • local_auto:{" "}
+                {String(diagnostics.local_writes_auto_allowed)} • destr:{" "}
+                {String(diagnostics.destructive_writes_enabled)}
+              </strong>
+            </div>
+          </div>
+
+          <div className="atlas-briefing-list">
+            {diagnostics.components.map((comp) => (
+              <div key={comp.name} className="atlas-briefing-row">
+                <span className="atlas-briefing-left">
+                  <strong>{comp.name}</strong>
+                  <span className="atlas-empty-desc">
+                    {comp.detail}
+                    {comp.remediation ? ` — Remediation: ${comp.remediation}` : ""}
+                  </span>
+                </span>
+                <span className={`atlas-tag ${comp.status === "ok" ? "green" : "warm"}`}>
+                  {comp.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

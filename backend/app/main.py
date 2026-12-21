@@ -13,6 +13,8 @@ from app.agents import build_default_agent_registry
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers, resolve_request_id
+from app.core.logging import configure_logging
+from app.core.security import LocalSecurityMiddleware, is_loopback_host
 from app.database.engine import DatabaseManager
 from app.documents.document_service import DocumentService
 from app.documents.embedding_service import EmbeddingService
@@ -25,6 +27,8 @@ from app.integrations.github.sync import GitHubSyncService
 from app.integrations.gmail.sync import GmailSyncService
 from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.repositories.scheduling import SchedulingRepository
+from app.scheduler.engine import SchedulerEngine
 from app.services.action_execution import ActionExecutionService
 from app.services.action_extraction import ActionExtractionService
 from app.services.action_planner import ActionPlannerService
@@ -76,6 +80,11 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
+    configure_logging(app_env=cfg.app_env)
+    if cfg.app_env != "test" and not is_loopback_host(cfg.api_host):
+        raise ValueError(
+            f"ATLAS must bind to a loopback host (127.0.0.1/localhost), got '{cfg.api_host}'."
+        )
 
     managed_db = db_manager or DatabaseManager(
         database_url=cfg.database_url,
@@ -97,9 +106,11 @@ def create_app(
                     "Marked %d interrupted action step(s) as outcome_unknown on startup.",
                     recovered,
                 )
+        app.state.scheduler.start()
         try:
             yield
         finally:
+            await app.state.scheduler.stop()
             app.state.agent_workflow_service.dispose()
             app.state.db_manager.dispose()
 
@@ -204,6 +215,11 @@ def create_app(
         checkpointer_manager=checkpointer_manager,
     )
 
+    application.state.scheduling_repository = SchedulingRepository(managed_db)
+    application.state.scheduler = SchedulerEngine(
+        application.state, cfg.scheduler_enabled and cfg.app_env != "test"
+    )
+
     @application.middleware("http")
     async def attach_request_id(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
         request_id = resolve_request_id(request)
@@ -211,6 +227,8 @@ def create_app(
         response = await call_next(request)
         response.headers.setdefault("X-Request-ID", request_id)
         return response
+
+    application.add_middleware(LocalSecurityMiddleware, settings=cfg)
 
     application.add_middleware(
         CORSMiddleware,

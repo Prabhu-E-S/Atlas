@@ -13,12 +13,15 @@ from app.api.v1 import (
     github,
     google,
     projects,
+    schedules,
+    search,
     system,
     tasks,
 )
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(system.router)
+api_v1_router.include_router(search.router)
 api_v1_router.include_router(chat.router)
 api_v1_router.include_router(conversations.router)
 api_v1_router.include_router(projects.router)
@@ -31,3 +34,5 @@ api_v1_router.include_router(github.router)
 api_v1_router.include_router(google.router)
 api_v1_router.include_router(action_plans.router)
 
+
+api_v1_router.include_router(schedules.router)

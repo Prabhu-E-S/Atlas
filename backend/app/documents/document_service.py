@@ -107,7 +107,14 @@ class DocumentService:
 
     def _resolve_allowed_local_file(self, raw_path: str) -> Path:
         """Verify local path lies strictly inside a configured import root directory."""
-        candidate = Path(raw_path.strip()).expanduser().resolve()
+        raw_candidate = Path(raw_path.strip()).expanduser()
+        if raw_candidate.is_symlink():
+            raise AtlasAPIError(
+                code="unauthorized_import_path",
+                message="Symbolic links are not allowed for local document imports.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        candidate = raw_candidate.resolve()
         roots = self._allowed_import_roots()
         if not any(candidate == root or candidate.is_relative_to(root) for root in roots):
             allowed_display = "; ".join(str(r) for r in roots)

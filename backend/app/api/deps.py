@@ -14,6 +14,7 @@ from app.integrations.github.sync import GitHubSyncService
 from app.integrations.gmail.sync import GmailSyncService
 from app.integrations.google.oauth import GoogleOAuthService
 from app.memory.context_service import ContextService
+from app.repositories.scheduling import SchedulingRepository
 from app.services.action_execution import ActionExecutionService
 from app.services.action_extraction import ActionExtractionService
 from app.services.action_planner import ActionPlannerService
@@ -110,3 +111,8 @@ def get_action_planner_service(request: Request) -> ActionPlannerService:
 def get_action_execution_service(request: Request) -> ActionExecutionService:
     """Return the application-scoped ActionExecutionService instance."""
     return request.app.state.action_execution_service  # type: ignore[no-any-return]
+
+
+def get_scheduling_repository(request: Request) -> SchedulingRepository:
+    """Return the application-scoped SchedulingRepository instance."""
+    return request.app.state.scheduling_repository  # type: ignore[no-any-return]

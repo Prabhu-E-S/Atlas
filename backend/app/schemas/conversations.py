@@ -22,6 +22,7 @@ class DatabaseHealthStatus(BaseModel):
     github_schema_ready: bool = False
     google_schema_ready: bool = False
     actions_schema_ready: bool = False
+    scheduling_schema_ready: bool = False
     detail: str
 
 

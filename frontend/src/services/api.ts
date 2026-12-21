@@ -2292,3 +2292,104 @@ export async function cancelActionPlan(
   );
   return data;
 }
+
+export interface ScheduleRecord {
+  id: string; job_type: string; schedule_expression: string; timezone: string;
+  enabled: boolean; next_run_at: string | null;
+}
+export interface ScheduledRun {
+  id: string; job_id: string; status: string; attempt_count: number;
+  last_error: string | null; created_at: string; next_attempt_at: string | null;
+  result: { generated_at?: string; sections?: Array<{title: string; items: Array<{
+    title: string; summary: string; source_refs: string[]}>}>;
+    entries?: Array<{title: string; status: string; source_refs: string[]}> } | null;
+}
+export interface ScheduleState {
+  jobs: ScheduleRecord[]; runs: ScheduledRun[]; running: boolean; error: string | null; notice: string;
+}
+export async function fetchSchedules(options: RequestOptions = {}): Promise<ScheduleState> {
+  return (await requestJson<ScheduleState>("/api/v1/schedules", options)).data;
+}
+export async function saveSchedule(payload: Partial<ScheduleRecord>, id?: string) {
+  return (await requestJson<ScheduleRecord>(`/api/v1/schedules${id ? `/${id}` : ""}`,
+    {method: id ? "PATCH" : "POST", body: payload})).data;
+}
+export async function runSchedule(id: string) {
+  return (await requestJson<ScheduledRun>(`/api/v1/schedules/${id}/run`, {method: "POST"})).data;
+}
+
+export type SearchSourceType =
+  | "project"
+  | "task"
+  | "decision"
+  | "calendar_event"
+  | "email"
+  | "github"
+  | "document";
+
+export interface GlobalSearchHit {
+  id: string;
+  source_type: SearchSourceType;
+  title: string;
+  snippet: string;
+  score: number;
+  observed_at: string | null;
+  provenance: string;
+  route_id: "projects" | "tasks" | "calendar" | "inbox" | "research";
+}
+
+export interface GlobalSearchResponse {
+  query: string;
+  source_type: string | null;
+  items: GlobalSearchHit[];
+  total: number;
+  warnings: string[];
+}
+
+export async function fetchGlobalSearch(
+  params: { q: string; source_type?: SearchSourceType; limit?: number },
+  options: RequestOptions = {},
+): Promise<GlobalSearchResponse> {
+  const qs = new URLSearchParams({ q: params.q });
+  if (params.source_type) qs.set("source_type", params.source_type);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  const { data } = await requestJson<GlobalSearchResponse>(
+    `/api/v1/search?${qs.toString()}`,
+    options,
+  );
+  return data;
+}
+
+export interface DiagnosticComponent {
+  name: string;
+  status: "ok" | "degraded" | "disconnected" | "disabled";
+  detail: string;
+  remediation: string | null;
+}
+
+export interface SystemDiagnosticsResponse {
+  version: string;
+  phase: string;
+  overall_status: "ok" | "degraded";
+  chat_model: string;
+  embed_model: string;
+  model_installed: boolean;
+  scheduler_enabled: boolean;
+  external_writes_enabled: boolean;
+  local_writes_auto_allowed: boolean;
+  destructive_writes_enabled: boolean;
+  import_location: string;
+  backup_location: string;
+  tool_count: number;
+  components: DiagnosticComponent[];
+}
+
+export async function fetchSystemDiagnostics(
+  options: RequestOptions = {},
+): Promise<SystemDiagnosticsResponse> {
+  const { data } = await requestJson<SystemDiagnosticsResponse>(
+    "/api/v1/system/diagnostics",
+    options,
+  );
+  return data;
+}
