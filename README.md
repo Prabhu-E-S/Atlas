@@ -176,14 +176,14 @@ Atlas/
 
 ## Verified Quality Gates
 Observed from the latest `.\scripts\check.ps1` run:
-- **Backend Tests (`pytest`):** `77 passed` (covering API contracts, LangGraph interrupts/recovery, multi-agent isolation & evaluations, GitHub/Google read-only adapters, Phase 12 action approvals/cancellations, Phase 13 scheduler leases/misfires/rate-limits, Phase 14 security/CSRF/path-traversal/log-redaction, and Phase 15 cross-source E2E smoke tests).
+- **Backend Tests (`pytest`):** `79 passed` (covering API contracts, LangGraph interrupts/recovery, multi-agent isolation & evaluations, GitHub/Google read-only adapters, Phase 12 action approvals/cancellations, Phase 13 scheduler leases/misfires/rate-limits, Phase 14 security/CSRF/path-traversal/log-redaction, and Phase 15 cross-source E2E smoke tests).
 - **Backend Lint (`ruff check .`):** `All checks passed!`
 - **Frontend Tests (`vitest run`):** `22 passed` across `3` test suites (`api.test.ts`, `SchedulingPanel.test.tsx`, `App.test.tsx`).
 - **Frontend Typecheck & Production Build:** `tsc --noEmit` and `vite build` clean (`0` errors).
 
 ### GitHub Pre-Merge CI & Open-Source Security ([ci.yml](./.github/workflows/ci.yml), [security.yml](./.github/workflows/security.yml))
 Every pull request and push triggers least-privilege (`contents: read`) automated checks:
-1. **`Backend Lint & Test Suite`**: runs `ruff check .` and `pytest -v` (`77` unit, security, evaluation, and E2E tests).
+1. **`Backend Lint & Test Suite`**: runs `ruff check .` and `pytest -v` (`79` unit, security, evaluation, and E2E tests).
 2. **`PostgreSQL 18 Migration & Smoke Test`**: provisions `postgres:18` and verifies `alembic upgrade head -> downgrade base -> upgrade head` plus live FastAPI + `ActionPlan` + Global Search endpoints.
 3. **`Frontend Typecheck, Test & Build`**: runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`.
 4. **`Secret & Hygiene Check`**: verifies `.env`, `data/`, database `.dump`/key files, and raw credential prefixes are never tracked or committed.
@@ -201,9 +201,11 @@ Every pull request and push triggers least-privilege (`contents: read`) automate
 
 ## Further Documentation
 
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — Local setup and contribution workflow
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Local setup, issue/PR template usage, and contribution workflow
 - [AI_POLICY.md](./AI_POLICY.md) — Rules for AI assisted contributions
 - [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — Community behavior
+- [Issue Templates](./.github/ISSUE_TEMPLATE/) — Structured forms (`bug_report.yml`, `feature_request.yml`, `documentation.yml`) and Markdown contributor template ([issue_template.md](./.github/ISSUE_TEMPLATE/issue_template.md))
+- [Pull Request Template](./.github/PULL_REQUEST_TEMPLATE.md) — Required checklist for submitting PRs
 - [docs/pull-request-guide.md](./docs/pull-request-guide.md) — Pull request expectations
 - [docs/contributor-issues.md](./docs/contributor-issues.md) — Suggested issues by experience level
 - [docs/maintainer-guide.md](./docs/maintainer-guide.md) — Triage, review, and releases

@@ -4,7 +4,7 @@ The repository owner sets the project direction and appoints maintainers. Mainta
 
 ## Triage
 
-Check for duplicates, clarify the problem, and label issues by type and difficulty. Use `good first issue` for tasks with a small scope and clear acceptance criteria. Discuss larger proposals before assigning them.
+Ensure new issues follow the repository templates in `.github/ISSUE_TEMPLATE/` (such as [issue_template.md](../.github/ISSUE_TEMPLATE/issue_template.md), `bug_report.yml`, `feature_request.yml`, or `documentation.yml`). Check for duplicates, clarify the problem and acceptance criteria, and label issues by area and difficulty (`good first issue`, intermediate, advanced). Discuss larger or security-sensitive proposals before assigning them.
 
 ## Review
 

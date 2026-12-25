@@ -11,7 +11,7 @@
 
 ## In the pull request
 
-Explain the problem, the change, and how to verify it. Include screenshots for visible interface changes when useful, using fictional data. List checks that could not be run and disclose substantial AI assistance under the [AI usage rules](../AI_POLICY.md).
+Follow the structure in [PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) and complete all sections: explain the problem and change, link the related issue, list verification commands and exact results (noting any skipped checks), include screenshots with fictional data for UI changes, complete the review checklist, and disclose substantial AI assistance under the [AI usage rules](../AI_POLICY.md).
 
 ## Review and merge
 
