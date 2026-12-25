@@ -1,8 +1,8 @@
-"""Safe PDF extraction adapter using PyMuPDF (fitz)."""
+"""PDF extraction adapter using PyMuPDF."""
 
 from __future__ import annotations
 
-import fitz  # type: ignore[import-untyped]
+import pymupdf
 from fastapi import status
 
 from app.core.errors import AtlasAPIError
@@ -13,7 +13,7 @@ def parse_pdf_bytes(raw_bytes: bytes) -> ParsedDocument:
     """Extract page-indexed text segments from a PDF buffer without executing content."""
     segments: list[ParsedSegment] = []
     try:
-        with fitz.open(stream=raw_bytes, filetype="pdf") as doc:
+        with pymupdf.open(stream=raw_bytes, filetype="pdf") as doc:
             if doc.needs_pass:
                 raise AtlasAPIError(
                     code="document_parse_failed",

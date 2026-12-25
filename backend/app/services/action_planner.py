@@ -260,7 +260,7 @@ class ActionPlannerService:
                     f"Step arguments failed schema validation for '{tool.name}': "
                     f"{exc.error_count()} error(s)."
                 ),
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             ) from exc
 
         normalized_args = validated.model_dump(mode="json")
@@ -483,7 +483,7 @@ class ActionPlannerService:
                         "Edited arguments failed schema validation: "
                         f"{exc.error_count()} error(s)."
                     ),
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 ) from exc
 
             normalized_args = validated.model_dump(mode="json")
