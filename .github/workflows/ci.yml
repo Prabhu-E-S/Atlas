@@ -47,6 +47,99 @@ jobs:
       - name: Run backend test suite (pytest)
         run: pytest -v
 
+  postgres-migration-smoke:
+    name: PostgreSQL 18 Migration & Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: ci_local_password
+          POSTGRES_DB: atlas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U atlas -d atlas"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://atlas:ci_local_password@127.0.0.1:5432/atlas
+      DATA_DIR: ${{ github.workspace }}/data
+      SCHEDULER_ENABLED: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Install backend package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Verify Alembic upgrade -> downgrade -> upgrade roundtrip on PostgreSQL 18
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Run live PostgreSQL 18 FastAPI smoke check
+        run: |
+          python - << 'EOF'
+          from fastapi.testclient import TestClient
+
+          from app.core.config import get_settings
+          from app.main import create_app
+
+          get_settings.cache_clear()
+          app = create_app()
+          with TestClient(app) as client:
+              status_res = client.get("/api/v1/system/status")
+              assert status_res.status_code == 200, status_res.text
+              s_body = status_res.json()
+              assert s_body["services"]["database"]["status"] == "reachable"
+              assert s_body["capabilities"]["action_execution"]["available"] is True
+              assert s_body["capabilities"]["scheduling"]["available"] is True
+
+              diag_res = client.get("/api/v1/system/diagnostics")
+              assert diag_res.status_code == 200, diag_res.text
+
+              plan_res = client.post(
+                  "/api/v1/action-plans",
+                  json={"user_request": "Create CI verification follow up task"},
+              )
+              assert plan_res.status_code == 201, plan_res.text
+              plan = plan_res.json()
+              step = plan["steps"][0]
+
+              approve_res = client.post(
+                  f"/api/v1/action-plans/{plan['id']}/steps/{step['id']}/decide",
+                  json={"decision": "approve", "expected_payload_hash": step["payload_hash"]},
+              )
+              assert approve_res.status_code == 200, approve_res.text
+
+              exec_res = client.post(f"/api/v1/action-plans/{plan['id']}/execute", json={})
+              assert exec_res.status_code == 200, exec_res.text
+              assert exec_res.json()["status"] == "completed"
+
+              search_res = client.get("/api/v1/search", params={"q": "CI verification"})
+              assert search_res.status_code == 200, search_res.text
+              assert search_res.json()["total"] >= 1
+          print("PostgreSQL 18 migration and API smoke check passed.")
+          EOF
+
   frontend-checks:
     name: Frontend Typecheck, Test & Build
     runs-on: ubuntu-latest

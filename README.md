@@ -181,11 +181,13 @@ Observed from the latest `.\scripts\check.ps1` run:
 - **Frontend Tests (`vitest run`):** `22 passed` across `3` test suites (`api.test.ts`, `SchedulingPanel.test.tsx`, `App.test.tsx`).
 - **Frontend Typecheck & Production Build:** `tsc --noEmit` and `vite build` clean (`0` errors).
 
-### GitHub Pre-Merge CI Checks ([ci.yml](./.github/workflows/ci.yml))
-Every pull request and push to `main`, `master`, or `dev-*` triggers three required CI checks with least-privilege (`contents: read`) permissions:
-1. **`Backend Lint & Test Suite`** (`ubuntu-latest`, Python `3.12`): runs `ruff check .` and `pytest -v`.
-2. **`Frontend Typecheck, Test & Build`** (`ubuntu-latest`, Node `22`): runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`.
-3. **`Secret & Hygiene Check`**: verifies `.env`, `data/`, database `.dump`/key files, and raw credential prefixes are never tracked or committed.
+### GitHub Pre-Merge CI & Open-Source Security ([ci.yml](./.github/workflows/ci.yml), [security.yml](./.github/workflows/security.yml))
+Every pull request and push triggers least-privilege (`contents: read`) automated checks:
+1. **`Backend Lint & Test Suite`**: runs `ruff check .` and `pytest -v` (`77` unit, security, evaluation, and E2E tests).
+2. **`PostgreSQL 18 Migration & Smoke Test`**: provisions `postgres:18` and verifies `alembic upgrade head -> downgrade base -> upgrade head` plus live FastAPI + `ActionPlan` + Global Search endpoints.
+3. **`Frontend Typecheck, Test & Build`**: runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`.
+4. **`Secret & Hygiene Check`**: verifies `.env`, `data/`, database `.dump`/key files, and raw credential prefixes are never tracked or committed.
+5. **`CodeQL SAST` & `Dependency Vulnerability Audit`** (`security.yml` + [dependabot.yml](./.github/dependabot.yml)): runs CodeQL static security analysis (`python` + `javascript-typescript`), `pip-audit`, and `npm audit --omit=dev --audit-level=high` on PRs and weekly schedules.
 
 ---
 
@@ -198,9 +200,23 @@ Every pull request and push to `main`, `master`, or `dev-*` triggers three requi
 ---
 
 ## Further Documentation
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Local setup and contribution workflow
+- [AI_POLICY.md](./AI_POLICY.md) — Rules for AI assisted contributions
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — Community behavior
+- [docs/pull-request-guide.md](./docs/pull-request-guide.md) — Pull request expectations
+- [docs/contributor-issues.md](./docs/contributor-issues.md) — Suggested issues by experience level
+- [docs/maintainer-guide.md](./docs/maintainer-guide.md) — Triage, review, and releases
+- [SUPPORT.md](./SUPPORT.md) — Where to get help
 - [AGENTS.md](./AGENTS.md) — Permanent repository engineering and safety rules
 - [docs/architecture.md](./docs/architecture.md) — Detailed subsystem, endpoint, and service layout
 - [docs/decisions.md](./docs/decisions.md) — Architectural Decision Records (`ADR-001` through `ADR-018`)
 - [docs/operations.md](./docs/operations.md) — Database setup, backup/restore, credential rotation, and degraded-mode recovery
 - [docs/roadmap.md](./docs/roadmap.md) — 15-phase implementation status
 - [docs/security/threat-model.md](./docs/security/threat-model.md) — Trust boundaries, attack vectors, and residual risks
+
+## License and fonts
+
+ATLAS is distributed under the [Apache License 2.0](LICENSE). Third party components retain their own licenses.
+
+The interface uses [Inter](https://github.com/rsms/inter), distributed under the [SIL Open Font License](frontend/public/licenses/Inter-OFL.txt). It is bundled locally and requires no paid font subscription.
