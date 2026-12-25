@@ -181,11 +181,13 @@ Observed from the latest `.\scripts\check.ps1` run:
 - **Frontend Tests (`vitest run`):** `22 passed` across `3` test suites (`api.test.ts`, `SchedulingPanel.test.tsx`, `App.test.tsx`).
 - **Frontend Typecheck & Production Build:** `tsc --noEmit` and `vite build` clean (`0` errors).
 
-### GitHub Pre-Merge CI Checks ([ci.yml](./.github/workflows/ci.yml))
-Every pull request and push to `main`, `master`, or `dev-*` triggers three required CI checks with least-privilege (`contents: read`) permissions:
-1. **`Backend Lint & Test Suite`** (`ubuntu-latest`, Python `3.12`): runs `ruff check .` and `pytest -v`.
-2. **`Frontend Typecheck, Test & Build`** (`ubuntu-latest`, Node `22`): runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`.
-3. **`Secret & Hygiene Check`**: verifies `.env`, `data/`, database `.dump`/key files, and raw credential prefixes are never tracked or committed.
+### GitHub Pre-Merge CI & Open-Source Security ([ci.yml](./.github/workflows/ci.yml), [security.yml](./.github/workflows/security.yml))
+Every pull request and push triggers least-privilege (`contents: read`) automated checks:
+1. **`Backend Lint & Test Suite`**: runs `ruff check .` and `pytest -v` (`77` unit, security, evaluation, and E2E tests).
+2. **`PostgreSQL 18 Migration & Smoke Test`**: provisions `postgres:18` and verifies `alembic upgrade head -> downgrade base -> upgrade head` plus live FastAPI + `ActionPlan` + Global Search endpoints.
+3. **`Frontend Typecheck, Test & Build`**: runs `npm ci`, `npm test`, `npx tsc --noEmit`, and `npm run build`.
+4. **`Secret & Hygiene Check`**: verifies `.env`, `data/`, database `.dump`/key files, and raw credential prefixes are never tracked or committed.
+5. **`CodeQL SAST` & `Dependency Vulnerability Audit`** (`security.yml` + [dependabot.yml](./.github/dependabot.yml)): runs CodeQL static security analysis (`python` + `javascript-typescript`), `pip-audit`, and `npm audit --omit=dev --audit-level=high` on PRs and weekly schedules.
 
 ---
 
