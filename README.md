@@ -198,9 +198,24 @@ Every pull request and push to `main`, `master`, or `dev-*` triggers three requi
 ---
 
 ## Further Documentation
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — Local setup and contribution workflow
+- [AI_POLICY.md](./AI_POLICY.md) — Rules for AI assisted contributions
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — Community behavior
+- [GOVERNANCE.md](./GOVERNANCE.md) — Roles and project decisions
+- [docs/pull-request-guide.md](./docs/pull-request-guide.md) — Pull request expectations
+- [docs/contributor-issues.md](./docs/contributor-issues.md) — Suggested issues by experience level
+- [docs/maintainer-guide.md](./docs/maintainer-guide.md) — Triage, review, and releases
+- [SUPPORT.md](./SUPPORT.md) — Where to get help
 - [AGENTS.md](./AGENTS.md) — Permanent repository engineering and safety rules
 - [docs/architecture.md](./docs/architecture.md) — Detailed subsystem, endpoint, and service layout
 - [docs/decisions.md](./docs/decisions.md) — Architectural Decision Records (`ADR-001` through `ADR-018`)
 - [docs/operations.md](./docs/operations.md) — Database setup, backup/restore, credential rotation, and degraded-mode recovery
 - [docs/roadmap.md](./docs/roadmap.md) — 15-phase implementation status
 - [docs/security/threat-model.md](./docs/security/threat-model.md) — Trust boundaries, attack vectors, and residual risks
+
+## License and fonts
+
+ATLAS is distributed under the [Apache License 2.0](LICENSE). Third party components retain their own licenses.
+
+The interface uses [Inter](https://github.com/rsms/inter), distributed under the [SIL Open Font License](frontend/public/licenses/Inter-OFL.txt). It is bundled locally and requires no paid font subscription.
