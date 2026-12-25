@@ -2,6 +2,8 @@
 
 ## Before opening
 
+- Fork ATLAS, create a branch on your fork, and push your commits to that branch.
+- Target the original ATLAS repository's default branch when opening the pull request.
 - Link an existing issue when the work addresses one.
 - Discuss substantial changes with a maintainer first.
 - Keep the change focused and review the diff yourself.

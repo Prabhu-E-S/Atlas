@@ -1,5 +1,7 @@
 # Maintainer guide
 
+The repository owner sets the project direction and appoints maintainers. Maintainers triage issues, review contributions, and prepare releases. A maintainer makes the final decision on merges.
+
 ## Triage
 
 Check for duplicates, clarify the problem, and label issues by type and difficulty. Use `good first issue` for tasks with a small scope and clear acceptance criteria. Discuss larger proposals before assigning them.

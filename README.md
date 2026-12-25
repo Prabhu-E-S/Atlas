@@ -202,7 +202,6 @@ Every pull request and push to `main`, `master`, or `dev-*` triggers three requi
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — Local setup and contribution workflow
 - [AI_POLICY.md](./AI_POLICY.md) — Rules for AI assisted contributions
 - [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — Community behavior
-- [GOVERNANCE.md](./GOVERNANCE.md) — Roles and project decisions
 - [docs/pull-request-guide.md](./docs/pull-request-guide.md) — Pull request expectations
 - [docs/contributor-issues.md](./docs/contributor-issues.md) — Suggested issues by experience level
 - [docs/maintainer-guide.md](./docs/maintainer-guide.md) — Triage, review, and releases
