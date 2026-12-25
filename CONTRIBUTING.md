@@ -7,7 +7,11 @@ Thank you for helping improve ATLAS. Contributions to code, documentation, tests
 1. Read the [README](README.md), [architecture](docs/architecture.md), and [roadmap](docs/roadmap.md).
 2. Follow the local setup instructions in the README.
 3. Look for an existing issue before opening one. Start with a `good first issue` if you are new.
-4. Discuss larger changes in an issue before writing code. Explain the problem, proposed approach, and expected scope.
+4. Use one of the repository's GitHub issue templates when opening a new issue:
+   - [Bug report](.github/ISSUE_TEMPLATE/bug_report.yml) for reproducible defects
+   - [Feature request](.github/ISSUE_TEMPLATE/feature_request.yml) for new capabilities
+   - [Documentation improvement](.github/ISSUE_TEMPLATE/documentation.yml) for docs fixes
+   - [General / Contributor Issue (Markdown)](.github/ISSUE_TEMPLATE/issue_template.md) for scoped contributor tasks (specify area, difficulty level, acceptance criteria, and the local-first/security checklist)
 
 ## Fork and create a branch
 
@@ -44,6 +48,6 @@ git commit -m "Describe the change"
 git push -u origin fix/short-description
 ```
 
-On GitHub, open a pull request from your fork's branch to the original ATLAS repository's default branch. Link the issue when one exists, describe your changes, and report the checks you actually ran. See the [pull request guide](docs/pull-request-guide.md) for review expectations.
+On GitHub, open a pull request from your fork's branch to the original ATLAS repository's default branch using [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md). Complete every section (`Summary`, `Related issue`, `Verification`, `Review checklist`, and `AI assistance`), link the issue when one exists, and report only the checks you actually ran. See the [pull request guide](docs/pull-request-guide.md) for review expectations.
 
 By submitting a contribution, you agree to contribute it under the terms of the [Apache License 2.0](LICENSE), unless you clearly identify separately licensed material for maintainer review.
