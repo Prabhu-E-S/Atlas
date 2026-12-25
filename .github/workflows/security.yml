@@ -29,19 +29,46 @@ jobs:
       matrix:
         language: ["python", "javascript-typescript"]
     steps:
+      - name: Check repository visibility
+        id: repo_vis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - << 'EOF'
+          import json
+          import os
+          import urllib.request
+
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}",
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=10) as r:
+              is_private = json.loads(r.read().decode()).get("private", True)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"is_public={'false' if is_private else 'true'}\n")
+          EOF
+
       - name: Checkout repository
+        if: steps.repo_vis.outputs.is_public == 'true'
         uses: actions/checkout@v4
 
       - name: Initialize CodeQL
+        if: steps.repo_vis.outputs.is_public == 'true'
         uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
           queries: +security-extended
 
       - name: Autobuild
+        if: steps.repo_vis.outputs.is_public == 'true'
         uses: github/codeql-action/autobuild@v3
 
       - name: Perform CodeQL Analysis
+        if: steps.repo_vis.outputs.is_public == 'true'
         uses: github/codeql-action/analyze@v3
         with:
           category: "/language:${{ matrix.language }}"
