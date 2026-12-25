@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from uuid import UUID
 
-import fitz  # type: ignore[import-untyped]
 import httpx
+import pymupdf
 import pytest
 from alembic.config import Config
 from docx import Document as DocxDocument
@@ -48,7 +48,7 @@ def _run_alembic_downgrade(db_url: str) -> None:
 
 
 def _build_sample_pdf_bytes() -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     page1 = doc.new_page()
     page1.insert_text(
         (72, 72),

@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from uvicorn.logging import AccessFormatter
 
 from app.agents import build_default_agent_registry
 from app.api.v1.router import api_v1_router
@@ -39,6 +40,13 @@ from app.workflows.checkpointer import WorkflowCheckpointerManager
 from app.workflows.nodes import WorkflowDependencies
 
 logger = logging.getLogger("atlas.app")
+
+
+def _configure_access_log_format() -> None:
+    """Format Uvicorn access messages after they have been rendered."""
+    for handler in logging.getLogger("uvicorn.access").handlers:
+        if isinstance(handler.formatter, AccessFormatter):
+            handler.setFormatter(logging.Formatter("%(levelname)s:     %(message)s"))
 
 
 class LiveHealthResponse(BaseModel):
@@ -81,6 +89,7 @@ def create_app(
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
     configure_logging(app_env=cfg.app_env)
+    _configure_access_log_format()
     if cfg.app_env != "test" and not is_loopback_host(cfg.api_host):
         raise ValueError(
             f"ATLAS must bind to a loopback host (127.0.0.1/localhost), got '{cfg.api_host}'."
